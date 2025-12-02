@@ -40,8 +40,8 @@ def isolated_body_problem(geometry, DOF, X, Y, gamma, h, omega, beta, M, g, N, Q
 
     # N_theta = 100
     # N_h = 100 
-    N_theta = 2**6
-    N_h = 50
+    N_theta = 12
+    N_h = 12
     k_0 = get_k_0(h,g,omega)
     mesh, isolated_body, num_panels = get_isolated_body_and_mesh(geometry, DOF, show_body=False)
     a_j, b_j, a_R_qj_i = get_isolated_radiation_properties(geometry, isolated_body, omega, N, M, Q, Q_j, k_0, h, g, N_theta, N_h)
@@ -370,7 +370,7 @@ def get_force_and_diffraction_transfer_matrices(mesh, isolated_body, geometry, N
         num_beta = 1
     elif z_axisymmetry == False:
         num_beta = int(np.round((2*M+1)*1.5)) # at least 2M+1 different wave directions 
-        num_beta = 40
+        num_beta = 5
     # num_beta = 40
 
     beta_vals = np.linspace(0, 2*np.pi, num_beta)
