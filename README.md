@@ -1,14 +1,7 @@
-# sea-lab-template
-A template repository for all SEA Lab projects
+# WecArrayModels
+The WecArrayModels project is a set of hydrodynamic models for wave energy converter (WEC) arrays based on the multiple scattering method. These methods enable faster computation of hydrodynamic forces than BEM methods for large arrays of WECs. Currently, Capytaine is used to find the isolated body properties of each WEC in the array, and then interaction theory is used to find the hydrodynamic coefficinets of the entire array. This work is not yet mature, so use with caution. 
 
-Describe your project here
-
-Provide a citation to the corresponding paper
-
-Provide the authors names and emails
+Collin Treacy treacy@umich.edu
 
 State the license type
 
-Describe the file structure and how to run the code
-
-Include a funding acknowledgement (this is required for most grants, ie NSF has specific template text that must go here)
