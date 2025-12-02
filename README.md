@@ -3,5 +3,6 @@ The WecArrayModels project is a set of hydrodynamic models for wave energy conve
 
 Collin Treacy treacy@umich.edu
 
-State the license type
+# License:
+This project is licensed under the MIT License. See the LICENSE file for details.
 
