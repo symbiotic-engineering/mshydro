@@ -1,0 +1,151 @@
+# InteractionSolver Class
+# CapytaineSolver Class
+from .utils import log_runtime
+import numpy as np
+from scipy.special import hankel2e 
+from scipy import optimize
+import capytaine as cpt
+import time
+import hashlib
+import json
+import pickle
+import os
+from scipy.linalg import lu_factor, lu_solve
+from scipy.sparse import csr_matrix
+
+from .interactionproblem import InteractionProblem
+from .equations import *
+from .constants import *
+
+class InteractionSolver:
+
+    def __init__(self):
+        # Create a dictionary to hold the durations of each solve
+        self.runtimes = {}
+    
+
+    def RadiationSolve(self,
+                       interactionproblem:InteractionProblem,
+                       settings:dict):
+        
+        #unpack
+        omega = interactionproblem.fluidenvironment.omega
+        h = omega = interactionproblem.fluidenvironment.h
+        a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
+        A_j = interactionproblem.global_isolated_added_mass
+        B_j = interactionproblem.global_isolated_damping
+        G_global = interactionproblem.global_force_transfer_matrix
+        D_global = interactionproblem.global_diffraction_transfer_matrix
+        arraylayout = interactionproblem.arraylayout
+        X = arraylayout.X
+        Y = arraylayout.Y
+        gamma = arraylayout.gamma
+        beta = interactionproblem.fluidenvironment.beta
+        dof_list = interactionproblem.bodyproperties.dof_list
+
+        M = int((len(a_A_qj_global[0][:,0])-1)/2)
+        N = len(X)
+        Q_i_list = np.array([len(dofs) for dofs in dof_list], dtype=int)
+        Q = np.sum(Q_i_list)
+
+        # general calcs
+        k_0 = get_k_0(h,g,omega)
+        a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
+        T_global = get_global_transformation_matrix(X, Y, k_0, N, M)
+        a_A_qj_global = get_global_radiated_wave_coeffs(a_A_qj_global, T_global, N, M, Q, Q_i_list)
+        D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=True)
+
+        
+        if settings['version'] == 'noniterative':
+            reuse_LU = settings['reuse LU']
+            lu, piv = get_LU_decomp(D_global_times_T_global, N, M)
+            # a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
+            # F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
+            a_D_qj_global = get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_global, D_global, a_A_qj_global, N, M, Q, reuse_LU)
+            A_global, B_global = get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global,
+                                                                        G_global, A_j, B_j, omega, N, M, Q, Q_i_list)  
+            max_order_s_rad_vec = None 
+
+        elif settings['version'] == 'iterative':
+            max_s = settings['maximum order of scattering']
+            perc_conv = settings['percent convergence']
+            A_global, B_global, max_order_s_rad_vec = get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q,
+                                                                      N, M, D_global, T_global, G_global, max_s, perc_conv, CSR=True)
+            
+        return A_global, B_global, max_order_s_rad_vec
+    
+
+
+
+
+    
+    def DiffractionSolve(self,
+                       interactionproblem:InteractionProblem,
+                       settings:dict):
+        
+        #unpack
+        omega = interactionproblem.fluidenvironment.omega
+        h = omega = interactionproblem.fluidenvironment.h
+        a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
+        A_j = interactionproblem.global_isolated_added_mass
+        B_j = interactionproblem.global_isolated_damping
+        G_global = interactionproblem.global_force_transfer_matrix
+        D_global = interactionproblem.global_diffraction_transfer_matrix
+        arraylayout = interactionproblem.arraylayout
+        X = arraylayout.X
+        Y = arraylayout.Y
+        gamma = arraylayout.gamma
+        beta = interactionproblem.fluidenvironment.beta
+        dof_list = interactionproblem.bodyproperties.dof_list
+
+        M = int((len(a_A_qj_global[0][:,0])-1)/2)
+        N = len(X)
+        Q_i_list = np.array([len(dofs) for dofs in dof_list], dtype=int)
+        Q = np.sum(Q_i_list)
+
+        # general calcs
+        k_0 = get_k_0(h,g,omega)
+        a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
+        T_global = get_global_transformation_matrix(X, Y, k_0, N, M)
+        a_A_qj_global = get_global_radiated_wave_coeffs(a_A_qj_global, T_global, N, M, Q, Q_i_list)
+        D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=True)
+
+        
+        if settings['version'] == 'noniterative':
+            reuse_LU = settings['reuse LU']
+            lu, piv = get_LU_decomp(D_global_times_T_global, N, M)
+            a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
+            F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
+            max_order_s_diff = None
+        
+        elif settings['version'] == 'iterative':
+            max_s = settings['maximum order of scattering']
+            perc_conv = settings['percent convergence']
+            F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True)
+                   
+            
+        return F_ex_global, max_order_s_diff
+    
+    
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+
+        # elif settings['version'] == 'iterative':
+
+        
+
+            
+            
+
+        
