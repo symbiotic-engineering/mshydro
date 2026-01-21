@@ -36,7 +36,7 @@ class CapytaineProblem:
         for n in range(N):
 
             # floating body
-            fb = cpt.FloatingBody(mesh=cpt_mesh_list[n], lid_mesh=cpt_lid_mesh_list[n], name=name_list[n][0])
+            fb = cpt.FloatingBody(mesh=cpt_mesh_list[n], lid_mesh=cpt_lid_mesh_list[n], name=f'fb_{n}')
             fb_DOFs = dof_list[n]
 
             # prescribe DOFs
@@ -57,6 +57,8 @@ class CapytaineProblem:
 
             # save
             floating_body_list.append(fb)
+
+        # print(f'floating_body_list',floating_body_list)
 
         # create array
         wec_array = floating_body_list[0]

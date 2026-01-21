@@ -68,7 +68,7 @@ class IsolatedBodyProblem:
         for n in range(N_uniq):
 
             # floating body
-            fb = cpt.FloatingBody(mesh=unique_mesh_list[n], lid_mesh=unique_lid_mesh_list[n], name=unique_name_list [n][0])
+            fb = cpt.FloatingBody(mesh=unique_mesh_list[n], lid_mesh=unique_lid_mesh_list[n], name=f'fb_{n}')
             fb_DOFs = unique_dof_list[n]
 
             # prescribe DOFs

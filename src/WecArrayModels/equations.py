@@ -34,7 +34,7 @@ def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_thet
     results = solver.solve_all(problems) # solve all radiation problems for isolated_body
     data = cpt.assemble_dataset(results)
     # end_time = time.time()
-    # print('Solve rad prob',end_time-start_time)
+
     # Added mass and radiation damping   
     a_j = data['added_mass'].values
     b_j = data['radiation_damping'].values
@@ -66,7 +66,7 @@ def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_thet
     
     
     end_time = time.time()
-    print('Compute potential',end_time-start_time)
+
 
     # Integrate
     start_time = time.time()
@@ -102,7 +102,6 @@ def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_thet
 
             a_R_qj_i[i, q] = np.trapz(int_z, theta_vals) # all radiated wave coeffs for WEC i
     end_time = time.time()
-    # print('Solve rad prob via integral',end_time-start_time)
     return a_j, b_j, a_R_qj_i
 
 
@@ -143,7 +142,7 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
     start_time = time.time()
     results = solver.solve_all(problems, keep_details=True) # solve all radiation problems for isolated_body
     end_time = time.time()
-    # print('Solve all dif prob',end_time-start_time)
+
 
     data = cpt.assemble_dataset(results)
     F_ex_per_beta = data['excitation_force'].values.conj() # Complex conjugate since interaction thery uses e^(i omega t) convention but Captytaine used e^(-i omega t)!!!
@@ -174,15 +173,13 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
     # ) 
     # potential_points = np.stack(all_potentials, axis=-1)
 
-    # print(F_ex_per_beta)
-    # print(np.shape(F_ex_per_beta))
     # F_ex_beta = np.squeeze(F_ex_per_beta, axis=-1)
     F_ex_beta = F_ex_per_beta.reshape(num_beta, Q_j).T
     all_potentials = [solver.compute_potential(point_coordinates, res) for res in results]
     potential_points = np.array(all_potentials).reshape(num_beta, N_theta, N_h).transpose(1, 2, 0).conj()# Complex conjugate since interaction thery uses e^(i omega t) convention but Captytaine used e^(-i omega t)!!!
     
     end_time = time.time()
-    # print('Compute potnetial for diff probs',end_time-start_time)
+
 
     m_vals = np.arange(-M,M+1)
     start_time = time.time()
@@ -213,7 +210,7 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
             int_z = np.trapz(Integrand, z_vals, axis=1)
             a_D_beta[i, k] = np.trapz(int_z, theta_vals)
     end_time = time.time()
-    # print('Solve dif prob via integral',end_time-start_time)
+
 
     if z_axisymmetry == False:
 
@@ -232,24 +229,9 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
         beta_vals = beta_vals[None, :]        # shape (1, num_beta)
         a_P_beta = a * np.exp(-1j * (beta_vals + np.pi/2) * m_vals)  # shape (2M+1, num_beta)
 
-        # Slow
-        # Get force transfer matrices
-        # G_i = np.zeros((Q_j,2*M+1),dtype=np.complex128)
-        # for k in range(Q_j):
-        #     G_i[k,:], residuals, rank, s = np.linalg.lstsq(a_P_beta.T, F_ex_beta[k,:],rcond=None)
-        # print('Force Transfer Matrix:')
-        # print(pd.DataFrame(np.imag(G_i)))
-
         A_pinv = np.linalg.pinv(a_P_beta.T)  # shape: (2M+1, num_beta)
         G_i = F_ex_beta @ A_pinv.T           # shape: (Q_j, 2M+1)
 
-        # Slow
-        # Get global diffraction transfer matrix
-        # D_i = np.zeros((2*M+1,2*M+1),dtype=np.complex128)
-        # for k in range(2*M+1):
-        #     D_i[k,:], residuals, rank, s = np.linalg.lstsq(a_P_beta.T, a_D_beta[k,:],rcond=None)
-        # print('Diffraction Transfer Matrix:')
-        # print(pd.DataFrame(np.imag(D_i)))
 
         # A_pinv = np.linalg.pinv(a_P_beta.T)       # (2M+1, num_beta) this was already computed
         D_i = a_D_beta @ A_pinv.T                 # (2M+1, 2M+1)
@@ -272,6 +254,7 @@ def get_k_0(h,g,omega):
 
     # Infinite depth
     # k_0 = omega**2/g
+
     return k_0
 
 def props_match(props1, props2):
@@ -316,6 +299,7 @@ def get_global_transformation_matrix(X, Y, k_0, N, M):
     size = N * (2*M+1)
     T_global = np.zeros((size, size), dtype=np.complex128)
     m_vals = np.arange(-M, M+1)
+
     
     m_mat = m_vals[:, None]     # (2M+1, 1)
     n_mat = m_vals[None, :]     # (1, 2M+1)
@@ -372,7 +356,6 @@ def get_D_global_times_T_global(D_global, T_global, N, M, CSR): # avoid repeatin
     if CSR:
         D_global = zero_out(D_global)
         T_global = zero_out(T_global)
-        # print(T_global)
         D_global = csr_matrix(D_global)
         T_global = csr_matrix(T_global)
         D_global_times_T_global = D_global @ T_global
@@ -394,40 +377,6 @@ def get_LU_decomp(D_global_times_T_global, N, M):
 def get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M):
 
     a_D_vec = lu_solve((lu, piv), D_global @ a_P_global)
-    # a_D_vec = np.linalg.solve(np.eye(N*(2*M+1)) - (D_global_times_T_global), D_global @ a_P_global)
-
-
-    # A = np.eye(N*(2*M+1)) - (D_global @ T_global)
-    # fig, ax = plt.subplots(figsize=(5,5))
-    # # Plot sparsity pattern
-    # ax.spy(A, markersize=5)
-    # ax.set_title("Sparsity pattern of A")
-    # ax.set_xlabel("Columns")
-    # ax.set_ylabel("Rows")
-    # fig.savefig("sparsity_pattern.jpg", dpi=300, bbox_inches="tight")
-
-    # n, m = A.shape
-    # if n != m:
-    #     raise ValueError("Matrix is not square, density check assumes square system.")
-
-    # # Count nonzeros
-    # if sp.issparse(A):
-    #     nnz = A.nnz
-    # else:
-    #     nnz = np.count_nonzero(A)
-
-    # # Compute density
-    # density = nnz / (n * n)
-
-    # print(f"Matrix size: {n} x {n}")
-    # print(f"Nonzeros: {nnz}")
-    # print(f"Density: {density:.6f} ({density*100:.4f} %)")
-
-    # # Simple recommendation
-    # if density < 0.01:   # < 1%
-    #     print("→ Very sparse (<1% nonzeros): try sparse LU (splu).")
-    # else:
-    #     print("→ Not very sparse: dense LU may be competitive.")
 
     return a_D_vec
 
@@ -437,9 +386,11 @@ def get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, 
     prev_index = 0
     for i in range(N): 
         Q_i = Q_i_list[i]
-        F_ex_global[prev_index:prev_index+Q_i] = G_global[prev_index:prev_index+Q_i,:] @ (a_P_global[i*(2*M+1):(i+1)*(2*M+1)] + T_global[(2*M+1)*i:(2*M+1)*(i+1),:] @ a_D_vec)
+        F_ex_global[prev_index:prev_index+Q_i,:] = G_global[prev_index:prev_index+Q_i,:] @ (a_P_global[i*(2*M+1):(i+1)*(2*M+1)] + T_global[(2*M+1)*i:(2*M+1)*(i+1),:] @ a_D_vec)
         prev_index = prev_index + Q_i
-    # F_ex_global = G_global @ (a_P_global + T_global @ a_D_vec)
+    # Q_i = Q_i_list[0]
+    # for i in range(N):
+    #     F_ex_global[i*Q_i:(i+1)*Q_i] = G_global[i,:] @ (a_P_global[i*(2*M+1):(i+1)*(2*M+1)] + T_global[(2*M+1)*i:(2*M+1)*(i+1),:] @ a_D_vec)
     return F_ex_global
 
 
@@ -461,23 +412,27 @@ def get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_globa
 
 def get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global, G_global, A_j, B_j, omega, N, M, Q, Q_i_list):
 
-    F_R_global = np.zeros((Q,Q), dtype=np.complex128)
-    
 
-    for i in range(N): # influenced wec
-        col_num = 0
-        for n in range(N): # moving wec
-            for q_n in range(len(a_A_qj_global[n][0,:])):
-                
+
+    F_R_global = np.zeros((Q,Q), dtype=np.complex128)
+    col = 0   
+    for n in range(N): # moving wec
+        for q_n in range(Q_i_list[n]): # dof of moving WEC n
+            row = 0
+            for i in range(N): # influenced wec           
 
                 a_I_i_qj =  a_A_qj_global[n][(2*M+1)*i:(2*M+1)*(i+1),q_n] + T_global[(2*M+1)*i:(2*M+1)*(i+1),:] @ a_D_qj_global[n][:,q_n]
 
+    
+                for q_i in range(Q_i_list[i]): # dof of moving WEC n  
 
-                if i != n:
-                    F_R_global[:,col_num] = (G_global @ a_I_i_qj).flatten()
-                elif i == n:
-                    F_R_global[:,col_num] = (omega**2 * A_j[:, col_num] - 1j * omega * B_j[:, col_num]) + (G_global @ a_I_i_qj).flatten() 
-                col_num = col_num + 1
+                    if i != n:
+                        F_R_global[row, col] = (G_global[row, :] @ a_I_i_qj).flatten()
+                    elif i == n:
+                        F_R_global[row, col] = (omega**2 * A_j[row, col] - 1j * omega * B_j[row, col]) + (G_global[row, :] @ a_I_i_qj).flatten() 
+                    
+                    row += 1
+            col += 1
 
     A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
     B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array
@@ -501,7 +456,6 @@ def get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_glob
             a_I_total_global.append(np.zeros((N*(2*M+1),Q_i_list[j]), dtype=np.complex128))      
 
             a_I_total_global_q_j = a_A_qj_global[j][:,q_j].reshape(-1,1)
-            # print('size a_I_total_global_q_j',a_I_total_global_q_j.shape)
 
             # s=0 scattered coeffs
             a_D_global_all_orders = np.zeros((N*(2*M+1),max_s), dtype=np.complex128)
@@ -538,17 +492,40 @@ def get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_glob
     #         F_R_global[Q_i*i:Q_i*(i+1),q] = F_R_i_qj 
 
 
+    # F_R_global = np.zeros((Q,Q), dtype=np.complex128)
+    # for i in range(N): # influenced wec
+    #     col_num = 0
+    #     for n in range(N): # moving wec
+    #         for q_n in range(len(a_A_qj_global[n][0,:])):
+    #             a_I_i_qj =  a_I_total_global[n][(2*M+1)*i:(2*M+1)*(i+1),q_n]
+    #             if i != n:
+    #                 F_R_global[:,col_num] = (G_global @ a_I_i_qj).flatten()
+    #             elif i == n:
+    #                 F_R_global[:,col_num] = (omega**2 * A_j[:, col_num] - 1j * omega * B_j[:, col_num]) + (G_global @ a_I_i_qj).flatten() 
+    #             col_num = col_num + 1
+
     F_R_global = np.zeros((Q,Q), dtype=np.complex128)
-    for i in range(N): # influenced wec
-        col_num = 0
-        for n in range(N): # moving wec
-            for q_n in range(len(a_A_qj_global[n][0,:])):
+    col = 0   
+    for n in range(N): # moving wec
+        for q_n in range(Q_i_list[n]): # dof of moving WEC n
+            row = 0
+            for i in range(N): # influenced wec           
+
                 a_I_i_qj =  a_I_total_global[n][(2*M+1)*i:(2*M+1)*(i+1),q_n]
-                if i != n:
-                    F_R_global[:,col_num] = (G_global @ a_I_i_qj).flatten()
-                elif i == n:
-                    F_R_global[:,col_num] = (omega**2 * A_j[:, col_num] - 1j * omega * B_j[:, col_num]) + (G_global @ a_I_i_qj).flatten() 
-                col_num = col_num + 1
+
+    
+                for q_i in range(Q_i_list[i]): # dof of moving WEC n  
+
+                    if i != n:
+                        F_R_global[row, col] = (G_global[row, :] @ a_I_i_qj).flatten()
+                    elif i == n:
+                        F_R_global[row, col] = (omega**2 * A_j[row, col] - 1j * omega * B_j[row, col]) + (G_global[row, :] @ a_I_i_qj).flatten() 
+                    
+                    row += 1
+            col += 1
+
+    A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
+    B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array
 
     A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
     B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array

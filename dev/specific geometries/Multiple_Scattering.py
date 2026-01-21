@@ -38,6 +38,14 @@ def get_hydrodynamic_coefficients(geometry, DOF, X, Y, gamma, h, omega, beta, M,
 
     a_R_qj_i, D_i, G_i, a_j, b_j, num_panels = isolated_body_problem_with_cache(geometry, DOF, X, Y, gamma, h, omega, beta, M, g, N, Q_j, Q,
                            save_isolated_props, use_saved_isolated_props)
+    
+    # print(f"Radiated wave coefficients: {a_R_qj_i}")
+    # print(f"Diffraction transfer matrix: {D_i}")
+    # print(f"Force transfer matrix: {G_i}")
+    # print(f"Added mass matrix: {a_j}")
+    # print(f"Damping matrix: {b_j}")
+
+
     # a_R_qj_global, D_global, G_i_global, A_j, B_j, num_panels = isolated_body_problem(geometry, DOF, X, Y, gamma, h, omega, beta, M, g, N, Q_j, Q)
     start_time = time.time()
     F_ex_global, A_global, B_global, max_order_s_diff, max_order_s_rad_vec = interaction_problem(a_R_qj_i, D_i, G_i, a_j, b_j, X, Y, beta, h, g, omega, N, M, Q, Q_j, MS_version, max_s, perc_conv, reuse_LU, CSR)
@@ -52,8 +60,8 @@ def isolated_body_problem(geometry, DOF, X, Y, gamma, h, omega, beta, M, g, N, Q
 
     # N_theta = 100
     # N_h = 100 
-    N_theta = 2**6
-    N_h = 50
+    N_theta = 60
+    N_h = 60
     k_0 = get_k_0(h,g,omega)
     mesh, isolated_body, num_panels = get_isolated_body_and_mesh(geometry, DOF, show_body=False)
     a_j, b_j, a_R_qj_i = get_isolated_radiation_properties(geometry, isolated_body, omega, N, M, Q, Q_j, k_0, h, g, N_theta, N_h)
@@ -69,9 +77,20 @@ def interaction_problem(a_R_qj_i, D_i, G_i, a_j, b_j, X, Y, beta, h, g, omega, N
     k_0 = get_k_0(h,g,omega)
     a_R_qj_global = get_a_R_qj_global(a_R_qj_i, N, M, Q, Q_i)
     G_i_global, D_global = get_G_i_global_and_D_global(D_i, G_i, N, M, Q_i)
+
+    # np.set_printoptions(precision=15, suppress=False)
+    # print(f'G_i_global: {G_i_global}')
+
     A_j, B_j = get_A_j_and_B_j(a_j, b_j, Q_i, N)
     a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
     T_global = get_global_transformation_matrix(X, Y, k_0, N, M)
+
+    np.set_printoptions(precision=15, suppress=False)
+    print(f'T_global: {T_global}')
+
+
+
+
     a_A_qj_global = get_global_radiated_wave_coeffs(a_R_qj_global, T_global, N, M, Q, Q_i)
     
     D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR)
@@ -82,8 +101,11 @@ def interaction_problem(a_R_qj_i, D_i, G_i, a_j, b_j, X, Y, beta, h, g, omega, N
     if MS_version == 'noniterative':
         lu, piv = get_LU_decomp(D_global_times_T_global, N, M)
         a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
+        # np.set_printoptions(precision=15, suppress=False)
+        # print(f'Diffracted wave coeffs: {np.abs(a_D_vec)}')
         F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_i_global, Q, Q_i, N, M)
         a_D_qj_global = get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_global, D_global, a_A_qj_global, N, M, Q, reuse_LU)
+        # print(f'Diffracted wave coeffs from rad: {a_D_qj_global}')
         A_global, B_global = get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global,
                                                                       G_i_global, A_j, B_j, omega, N, M, Q, Q_i)
     elif MS_version == 'iterative':
@@ -186,6 +208,7 @@ def get_k_0(h,g,omega):
 
     # Infinite depth
     # k_0 = omega**2/g
+    print(f'omega {omega}, h {h}, g {g}')
     return k_0
 
 def get_isolated_body_and_mesh(geometry, DOF, show_body):  
@@ -383,7 +406,7 @@ def get_force_and_diffraction_transfer_matrices(mesh, isolated_body, geometry, N
     elif z_axisymmetry == False:
         num_beta = int(np.round((2*M+1)*1.5)) # at least 2M+1 different wave directions 
         num_beta = 40
-    # num_beta = 40
+    num_beta = 10
 
     beta_vals = np.linspace(0, 2*np.pi, num_beta)
     # Cylindrical surface method for scattered wave coeffs
@@ -662,6 +685,8 @@ def get_global_transformation_matrix(X, Y, k_0, N, M):
     size = N * (2*M+1)
     T_global = np.zeros((size, size), dtype=np.complex128)
     m_vals = np.arange(-M, M+1)
+
+    print(f'k_0 {k_0}')
     
     m_mat = m_vals[:, None]     # (2M+1, 1)
     n_mat = m_vals[None, :]     # (1, 2M+1)
@@ -761,6 +786,9 @@ def get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_globa
         for q in range(Q):
             lu, piv = get_LU_decomp(D_global_times_T_global, N, M)
             a_D_qj_global[:,q] = lu_solve((lu, piv), D_global @ a_A_qj_global[:,q])
+    
+    np.set_printoptions(precision=15, suppress=False)
+    # print(f'Diffracted wave coeffs from rad: {np.abs(a_D_qj_global)}')
             
     return a_D_qj_global 
 
@@ -860,7 +888,7 @@ def get_D_global_times_T_global(D_global, T_global, N, M, CSR): # avoid repeatin
     if CSR:
         D_global = zero_out(D_global)
         T_global = zero_out(T_global)
-        print(T_global)
+        # print(T_global)
         D_global = csr_matrix(D_global)
         T_global = csr_matrix(T_global)
         D_global_times_T_global = D_global @ T_global

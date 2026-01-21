@@ -73,22 +73,21 @@ class InteractionProblem:
 
         # number of unique WECs
         N_uniq = len(uniquebodies)
+        # print(name_list)
 
         # assign each WEC in the array the isolated body properties for a specific isolated body
         body_prop_assignment = []
         for n in range(N):
 
-            all_body_props = [name_list[n], cm_list[n], rot_cen_list[n], dof_list[n], og_meshes[n].vertices, og_lids[n].vertices]
+            all_body_props = [cm_list[n], rot_cen_list[n], dof_list[n], og_meshes[n].vertices]
             # print(all_body_props)
 
             for n_uniq in range(N_uniq):
 
-                unique_body_props = [[uniquebodies[n_uniq].name], 
-                                    uniquebodies[n_uniq].center_of_mass, 
+                unique_body_props = [uniquebodies[n_uniq].center_of_mass, 
                                     uniquebodies[n_uniq].rotation_center,
                                     list(uniquebodies[n_uniq].dofs.keys()),
-                                    uniquebodies[n_uniq].mesh.vertices,
-                                    uniquebodies[n_uniq].lid_mesh.vertices]  
+                                    uniquebodies[n_uniq].mesh.vertices]  
                 # print(unique_body_props)                   
 
                 if props_match(all_body_props, unique_body_props): #this is a function in equations.py that checks each element

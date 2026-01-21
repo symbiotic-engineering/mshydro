@@ -23,14 +23,14 @@ class InteractionSolver:
         # Create a dictionary to hold the durations of each solve
         self.runtimes = {}
     
-
+    @log_runtime
     def RadiationSolve(self,
                        interactionproblem:InteractionProblem,
                        settings:dict):
         
         #unpack
         omega = interactionproblem.fluidenvironment.omega
-        h = omega = interactionproblem.fluidenvironment.h
+        h = interactionproblem.fluidenvironment.h
         a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
         A_j = interactionproblem.global_isolated_added_mass
         B_j = interactionproblem.global_isolated_damping
@@ -59,8 +59,6 @@ class InteractionSolver:
         if settings['version'] == 'noniterative':
             reuse_LU = settings['reuse LU']
             lu, piv = get_LU_decomp(D_global_times_T_global, N, M)
-            # a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
-            # F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
             a_D_qj_global = get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_global, D_global, a_A_qj_global, N, M, Q, reuse_LU)
             A_global, B_global = get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global,
                                                                         G_global, A_j, B_j, omega, N, M, Q, Q_i_list)  
@@ -78,14 +76,14 @@ class InteractionSolver:
 
 
 
-    
+    @log_runtime
     def DiffractionSolve(self,
                        interactionproblem:InteractionProblem,
                        settings:dict):
         
         #unpack
         omega = interactionproblem.fluidenvironment.omega
-        h = omega = interactionproblem.fluidenvironment.h
+        h = interactionproblem.fluidenvironment.h
         a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
         A_j = interactionproblem.global_isolated_added_mass
         B_j = interactionproblem.global_isolated_damping
@@ -136,12 +134,6 @@ class InteractionSolver:
 
 
 
-
-
-
-
-
-        # elif settings['version'] == 'iterative':
 
         
 

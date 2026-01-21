@@ -5,9 +5,9 @@ import capytaine as cpt
 from .arraymesh import ArrayMesh
 from .bodyproperties import BodyProperties
 from .fluidenvironment import FluidEnvironment
-from .isolatedbodyproblem import IsolatedBodyProblem # type: ignore
-from .constants import g # type: ignore
-from .equations import get_k_0, get_force_and_diffraction_transfer_matrices, get_isolated_radiation_properties # type: ignore
+from .isolatedbodyproblem import IsolatedBodyProblem 
+from .constants import g 
+from .equations import *
 
 class IsolatedBodySolver:
 
@@ -15,7 +15,7 @@ class IsolatedBodySolver:
     def __init__(self):
         self.runtimes = {}
 
-
+    @log_runtime
     def RadiationSolve(self, isolatedbodyproblem:IsolatedBodyProblem, M, N_theta, N_h):
 
         #unpack
@@ -33,7 +33,7 @@ class IsolatedBodySolver:
         a_R_qj_i_list = []
         for n in range(N_uniq):
             isolated_body = floating_body_list[n]
-            a_j, b_j, a_R_qj_i = get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_theta, N_h) #kernal issue rn, assume it works and put into .py file
+            a_j, b_j, a_R_qj_i = get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_theta, N_h) 
             a_j_list.append(a_j)
             b_j_list.append(b_j)
             a_R_qj_i_list.append(a_R_qj_i)
@@ -42,6 +42,7 @@ class IsolatedBodySolver:
         
         return RadiationCharacteristics
 
+    @log_runtime
     def DiffractionSolve(self, isolatedbodyproblem:IsolatedBodyProblem, M, N_theta, N_h, num_beta, z_axisymmetry):
 
         #unpack
@@ -66,6 +67,6 @@ class IsolatedBodySolver:
 
         return DiffractionCharacteristics
 
-    # def get_isolated
+
         
         
