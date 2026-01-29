@@ -21,6 +21,7 @@ from scipy.sparse import csr_matrix
 
 
 
+
 def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_theta, N_h):
 
     Q_j = len(isolated_body.dofs)
@@ -84,7 +85,6 @@ def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_thet
     for i in range(2*M+1):
         m = m_vals[i]
         part4 = (1/(hankel2e(m, k_0*r_0) * np.exp(-1j * k_0*r_0)))
-        # part5 = np.exp(-1j*m*Theta_vals) 
         part5 = np.exp(-1j*m*Theta_vals)
         for q in range(Q_j):
             Integrand = (  
@@ -314,7 +314,8 @@ def get_global_transformation_matrix(X, Y, k_0, N, M):
                 # Compute T_ij with broadcasting
                 T_ij = hankel2e(diff_mat, k_0 * L_ij) \
                      * np.exp(-1j * k_0 * L_ij) \
-                     * np.exp(-1j * diff_mat * alpha_ij)
+                     * np.exp(1j * diff_mat * alpha_ij)
+                    #  * np.exp(-1j * diff_mat * alpha_ij)
                 
                 # Assign transposed block
                 T_global[(2*M+1)*i:(2*M+1)*(i+1),
@@ -574,3 +575,39 @@ def get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_globa
         prev_index = prev_index + Q_i 
 
     return F_ex_global, max_order_s_diff
+
+
+def compute_signature(data):
+    clean_data = make_serializable(data)
+    json_data = json.dumps(clean_data, sort_keys=True)
+    return hashlib.md5(json_data.encode('utf-8')).hexdigest()
+
+def make_serializable(obj):
+    """Recursively convert objects into JSON-compatible formats."""
+    if isinstance(obj, dict):
+        return {k: make_serializable(v) for k in sorted(obj.items())}
+    elif isinstance(obj, (list, tuple, np.ndarray)):
+        return [make_serializable(x) for x in obj]
+    elif isinstance(obj, (np.float32, np.float64, float)):
+        # Rounding prevents precision issues from creating different hashes
+        return round(float(obj), 10) 
+    elif isinstance(obj, (np.int32, np.int64)):
+        return int(obj)
+    return obj
+
+CACHE_DIR_rad = "isolated_rad_props_cache"
+CACHE_DIR_dif = "isolated_dif_props_cache"
+os.makedirs(CACHE_DIR_rad, exist_ok=True)
+os.makedirs(CACHE_DIR_dif, exist_ok=True)
+
+def save_results(signature, results, CACHE_DIR):
+    filepath = os.path.join(CACHE_DIR, f"{signature}.pkl")
+    with open(filepath, "wb") as f:
+        pickle.dump(results, f)
+
+def load_results(signature, CACHE_DIR):
+    filepath = os.path.join(CACHE_DIR, f"{signature}.pkl")
+    if os.path.exists(filepath):
+        with open(filepath, "rb") as f:
+            return pickle.load(f)
+    return None
