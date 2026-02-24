@@ -37,6 +37,11 @@ class CapytaineProblem:
 
             # floating body
             fb = cpt.FloatingBody(mesh=cpt_mesh_list[n], lid_mesh=cpt_lid_mesh_list[n], name=f'fb_{n}')
+            # prescribe center of mass
+            fb.center_of_mass=cm_list[n]            
+            # prescribe rotation center
+            fb.rotation_center=rot_cen_list[n]
+            
             fb_DOFs = dof_list[n]
 
             # prescribe DOFs
@@ -49,11 +54,7 @@ class CapytaineProblem:
                     fb.add_rotation_dof(name=fb_DOFs[q])
                     fb.active_dofs.append(fb_DOFs[q])            
 
-            # prescribe center of mass
-            fb.center_of_mass=cm_list[n]
             
-            # prescribe rotation center
-            fb.rotation_center=rot_cen_list[n]
 
             # save
             floating_body_list.append(fb)

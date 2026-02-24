@@ -345,7 +345,7 @@ def get_global_radiated_wave_coeffs(a_R_qj_global, T_global, N, M, Q, Q_i_list):
 
 
 def zero_out(array):
-    tolerance=1e10
+    tolerance=np.max(array)*0.01
     A = array
     bool_array = np.abs(A)<tolerance
     A[bool_array]=0
@@ -371,7 +371,7 @@ def get_D_global_times_T_global(D_global, T_global, N, M, CSR): # avoid repeatin
     
     return D_global_times_T_global
 
-def get_LU_decomp(D_global_times_T_global, N, M):
+def get_LU_decomp_DT(D_global_times_T_global, N, M):
     lu, piv = lu_factor(np.eye(N*(2*M+1)) - (D_global_times_T_global))
     return lu, piv
 
