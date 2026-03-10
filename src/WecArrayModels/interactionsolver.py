@@ -60,21 +60,42 @@ class InteractionSolver:
             D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=True)     
 
             if settings['version'] == 'noniterative':
+                # print('NMS Rad')
                 reuse_LU = settings['reuse LU']
                 lu, piv = get_LU_decomp_DT(D_global_times_T_global, N, M)
                 a_D_qj_global = get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_global, D_global, a_A_qj_global, N, M, Q, reuse_LU)
                 A_global, B_global = get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global,
                                                                             G_global, A_j, B_j, omega, N, M, Q, Q_i_list)  
                 max_order_s_rad_vec = None 
+                
 
             elif settings['version'] == 'iterative':
+                # print('IMS Rad')
                 max_s = settings['maximum order of scattering']
                 perc_conv = settings['percent convergence']
                 A_global, B_global, max_order_s_rad_vec = get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q,
                                                                         N, M, D_global, T_global, G_global, max_s, perc_conv, CSR=True)
                 
-        # elif 'plane'==settings['waveform']: # plane wave form for scattered and radiated waves
-             
+        elif 'plane'==settings['waveform']: # plane wave form for scattered and radiated waves
+            
+            L_ij_mat, alpha_ij_mat = get_L_ij_and_alpha_ij(X, Y, N)
+            E_global_mat = get_E_global(N, M, alpha_ij_mat)
+            D_P_global_mat = get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global)
+            D_P_global_times_E_global_mat = get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=True)
+                
+            if settings['version'] == 'noniterative':
+                # print('PWA NMS Rad')
+                lu, piv = get_LU_decomp_D_P_E(D_P_global_times_E_global_mat, N)
+                a_I_qj_PWA = get_PWA_incident_coeffs_for_rad_force_NMS(lu, piv, D_P_global_mat, a_A_qj_global, N, E_global_mat)
+                A_global, B_global = get_added_mass_and_damping_matrices_NMS_PWA(a_A_qj_global, a_I_qj_PWA, G_global, A_j, B_j, omega, N, M, Q, Q_i_list)
+                max_order_s_rad_vec = None
+
+            elif settings['version'] == 'iterative':
+                # print('PWA IMS Rad')
+                max_s = settings['maximum order of scattering']
+                perc_conv = settings['percent convergence']
+                A_global, B_global, max_order_s_rad_vec = get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q,
+                                                                        N, M, D_P_global_mat, E_global_mat, G_global, max_s, perc_conv, CSR=True)
 
 
         return A_global, B_global, max_order_s_rad_vec
@@ -112,22 +133,46 @@ class InteractionSolver:
         k_0 = get_k_0(h,g,omega)
         a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
         T_global = get_global_transformation_matrix(X, Y, k_0, N, M)
-        a_A_qj_global = get_global_radiated_wave_coeffs(a_A_qj_global, T_global, N, M, Q, Q_i_list)
-        D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=True)
+       
+        if 'waveform' not in settings or 'cylindrical'==settings['waveform']: # general cylindrical wave form for scattered and radiaterd waves
+                
+            D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=True)
+            
+            if settings['version'] == 'noniterative':
+                # print('NMS Diff')
+                reuse_LU = settings['reuse LU']
+                lu, piv = get_LU_decomp_DT(D_global_times_T_global, N, M)
+                a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
+                F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
+                max_order_s_diff = None
+            
+            elif settings['version'] == 'iterative':
+                # print('IMS Diff')
+                max_s = settings['maximum order of scattering']
+                perc_conv = settings['percent convergence']
+                F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True)
+        
+        elif 'plane'==settings['waveform']: # plane wave form for scattered and radiated waves
+            
+        
 
-        
-        if settings['version'] == 'noniterative':
-            reuse_LU = settings['reuse LU']
-            lu, piv = get_LU_decomp_DT(D_global_times_T_global, N, M)
-            a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
-            F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
-            max_order_s_diff = None
-        
-        elif settings['version'] == 'iterative':
-            max_s = settings['maximum order of scattering']
-            perc_conv = settings['percent convergence']
-            F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True)
-                   
+            L_ij_mat, alpha_ij_mat = get_L_ij_and_alpha_ij(X, Y, N)
+            E_global_mat = get_E_global(N, M, alpha_ij_mat)
+            D_P_global_mat = get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global)
+            D_P_global_times_E_global_mat = get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=True)
+                
+            if settings['version'] == 'noniterative':
+                # print('PWA NMS Diff')
+                lu, piv = get_LU_decomp_D_P_E(D_P_global_times_E_global_mat, N)
+                a_I_PWA = get_PWA_incident_coeffs_for_ex_force_NMS(lu, piv, D_P_global_mat, a_P_global, E_global_mat)
+                F_ex_global = get_excitation_force_vector_NMS_PWA(a_I_PWA, a_P_global, G_global, Q, Q_i_list, N, M)
+                max_order_s_diff = None
+
+            elif settings['version'] == 'iterative':
+                # print('PWA IMS Diff')
+                max_s = settings['maximum order of scattering']
+                perc_conv = settings['percent convergence']
+                F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_global_mat, E_global_mat, a_P_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True)
             
         return F_ex_global, max_order_s_diff
     

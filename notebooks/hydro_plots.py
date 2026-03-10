@@ -34,12 +34,12 @@ colors = {
 }
 
 
-marker_list = ['s', 'D', 'o', 'x', '^', '<', '>', 'v', 'h', 'p']
-color_list = [colors["crimson_red"],
-              colors["vivid_orange"], 
+marker_list = ['o', 's', 'D', '^', '<', 'v', '>', 'x', 'h', 'p']
+color_list = [colors["deep_purple"],
+              colors["crimson_red"],
+              colors["vivid_orange"],
               colors["royal_blue"],  
-              colors["mid_green"], 
-              colors["deep_purple"],
+              colors["mid_green"],              
               colors["deep_teal"],
               colors["lavender"],
               colors["burnt_orange"],
@@ -51,12 +51,16 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
     omega_vec = [list_of_data[0][index]['omega'] for index in range(num_omega)]
     num_methods = len(list_of_data)
     Q = len(list_of_data[0][0]['F_ex'])
-    l_width = 2
-    m_size = 6
+    l_width_max = 3
+    m_size_max = 6
+    l_width_min = 0.5
+    m_size_min = 3
+    l_width_vec = np.linspace(l_width_max,l_width_min,num_methods)
+    m_size_vec = np.linspace(m_size_max,m_size_min,num_methods)
     lab_size = 12
-    leg_size = 10
-    l_width_scale = 0.5 # how much to decrease line width for each method
-    m_size_scale = 1.5 # how much to decrease marker size for each method
+    leg_size = 8
+    l_width_scale = 0 # how much to decrease line width for each method
+    m_size_scale = 0 # how much to decrease marker size for each method
     # start_ind = 2 # what index to start plots at
 
 
@@ -73,8 +77,8 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
                                 linestyle='-',
                                 color=color_list[k],
                                 label=list_of_methods[k] + A_string,
-                                linewidth=l_width - k * l_width_scale,
-                                markersize=m_size - k * m_size_scale,
+                                linewidth=l_width_vec[k],
+                                markersize=m_size_vec[k],
                                 zorder= k)
             ax[i, j].legend(loc='best', fontsize=leg_size, frameon=False)
             ax[i,j].set_xlim([np.min(omega_vec), np.max(omega_vec)])
@@ -100,8 +104,8 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
                                 linestyle='-',
                                 color=color_list[k],
                                 label=list_of_methods[k] + B_string,
-                                linewidth=l_width - k * l_width_scale,
-                                markersize=m_size - k * m_size_scale,
+                                linewidth=l_width_vec[k],
+                                markersize=m_size_vec[k],
                                 zorder= k)
 
             ax[i, j].legend(loc='best', fontsize=leg_size, frameon=False)
@@ -127,8 +131,8 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
                             linestyle='-',
                             color=color_list[k],
                             label=list_of_methods[k] + F_Re_string,
-                            linewidth=l_width - k * l_width_scale,
-                            markersize=m_size - k * m_size_scale,
+                            linewidth=l_width_vec[k],
+                            markersize=m_size_vec[k],
                             zorder=k)
             ax[i, 1].plot(omega_vec[start_ind:],
                         np.imag(F_ex_data[start_ind:, i])/1000,
@@ -136,8 +140,8 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
                             linestyle='-',
                             color=color_list[k],
                             label=list_of_methods[k] + F_Im_string,
-                            linewidth=l_width - k * l_width_scale,
-                            markersize=m_size - k * m_size_scale,
+                            linewidth=l_width_vec[k],
+                            markersize=m_size_vec[k],
                             zorder=k)
         ax[i, 0].legend(loc='best', fontsize=0.9*leg_size, frameon=False)
         ax[i, 0].set_xlim([np.min(omega_vec), np.max(omega_vec)])

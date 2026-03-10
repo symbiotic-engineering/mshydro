@@ -457,6 +457,7 @@ def get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_glob
             a_I_total_global.append(np.zeros((N*(2*M+1),Q_i_list[j]), dtype=np.complex128))      
 
             a_I_total_global_q_j = a_A_qj_global[j][:,q_j].reshape(-1,1)
+            # a_I_total_global_q_j_all_orders[:,0] = np.squeeze(a_I_total_global_q_j)
 
             # s=0 scattered coeffs
             a_D_global_all_orders = np.zeros((N*(2*M+1),max_s), dtype=np.complex128)
@@ -585,7 +586,7 @@ def compute_signature(data):
 def make_serializable(obj):
     """Recursively convert objects into JSON-compatible formats."""
     if isinstance(obj, dict):
-        return {k: make_serializable(v) for k in sorted(obj.items())}
+        return {k: make_serializable(k) for k in sorted(obj.items())}
     elif isinstance(obj, (list, tuple, np.ndarray)):
         return [make_serializable(x) for x in obj]
     elif isinstance(obj, (np.float32, np.float64, float)):
@@ -611,3 +612,255 @@ def load_results(signature, CACHE_DIR):
         with open(filepath, "rb") as f:
             return pickle.load(f)
     return None
+
+
+################################### PWA ################################
+def get_L_ij_and_alpha_ij(X, Y, N):
+    L_ij_mat = np.zeros((N,N))
+    alpha_ij_mat = np.zeros((N,N))
+    for i in range(N):
+        for j in range(N):
+            if i != j:
+                L_ij_mat[i,j] = np.sqrt((X[i] - X[j])**2 + (Y[i] - Y[j])**2)
+                alpha_ij_mat[i,j] = np.arctan2(Y[i] - Y[j], X[i] - X[j])
+
+    return L_ij_mat, alpha_ij_mat
+
+
+def e_ij(M, alpha_ij):
+    m_vals = np.arange(-M,M+1)
+    e_ij_vec = np.exp(-1j * (alpha_ij + np.pi/2) * m_vals)
+    return e_ij_vec
+
+def E_i(i, N, M, alpha_ij_mat):
+    E_i_mat = np.zeros((2*M+1,N-1), dtype=np.complex128)
+    j_ex_i = 0 # index that goes from 0 to N-1 and skips i=j case
+    for j in range(N):
+        if i!=j:        
+            E_i_mat[:,j_ex_i] = e_ij(M, alpha_ij_mat[i,j])
+            j_ex_i += 1    
+
+    return E_i_mat
+
+def get_E_global(N, M, alpha_ij_mat):
+    E_global_mat = np.zeros((N*(2*M+1),N*(N-1)), dtype=np.complex128)
+    for i in range(N):
+        E_global_mat[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)] = E_i(i, N, M, alpha_ij_mat)
+    return E_global_mat
+
+def H2e(order, arg):
+    return hankel2e(order, arg) * np.exp(-1j * arg)
+
+
+def h_ki(k_0, M, L_ki, alpha_ki):
+    m_vals = np.arange(-M,M+1)
+    h_ki_vec = H2e(m_vals, k_0*L_ki) * np.exp(1j*m_vals*alpha_ki)
+    return h_ki_vec
+
+def d_ki(k_0, M, L_ki, alpha_ki, D_i):
+    d_ki_vec = h_ki(k_0, M, L_ki, alpha_ki) @ D_i
+    return d_ki_vec
+
+def R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global):
+    N = len(L_ij_mat[:,0])
+    R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1)), dtype=np.complex128)
+    i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case
+    L_ki_mat = L_ij_mat
+    alpha_ki_mat = alpha_ij_mat
+    for i in range(N):
+        if i!=k:
+            D_i = D_global[(2*M+1)*i:(2*M+1)*(i+1),(2*M+1)*i:(2*M+1)*(i+1)]
+            d_ki_vec = d_ki(k_0, M, L_ki_mat[k,i], alpha_ki_mat[k,i], D_i) 
+            R_k_times_D_k_P_mat[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1)] = d_ki_vec
+            i_ex_k += 1
+
+    return R_k_times_D_k_P_mat
+
+def get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global):
+    N = len(L_ij_mat[:,0])
+    D_P_global_mat = np.zeros((N*(N-1),N*(2*M+1)), dtype=np.complex128)
+    for k in range(N):
+        D_P_global_mat[k*(N-1):(k+1)*(N-1),:] = R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global)
+
+    return D_P_global_mat
+
+def get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=True):
+
+    if CSR:
+        E_global_mat = zero_out(E_global_mat)
+        D_P_global_mat = zero_out(D_P_global_mat)
+        E_global_mat = csr_matrix(E_global_mat)
+        D_P_global_mat = csr_matrix(D_P_global_mat)
+        D_P_global_times_E_global_mat = D_P_global_mat @ E_global_mat
+        D_P_global_times_E_global_mat = D_P_global_times_E_global_mat.toarray()
+
+    else:
+        D_P_global_times_E_global_mat = D_P_global_mat @ E_global_mat
+        
+    return D_P_global_times_E_global_mat
+
+def get_LU_decomp_D_P_E(get_D_P_global_times_E_global_mat, N):
+    lu, piv = lu_factor(np.eye(N*(N-1)) - (get_D_P_global_times_E_global_mat))
+    return lu, piv
+
+def get_PWA_incident_coeffs_for_ex_force_NMS(lu, piv, D_P_global, a_P_global, E_global_mat):
+
+    a_P_PWA = lu_solve((lu, piv), D_P_global @ a_P_global)
+    a_I_PWA = E_global_mat @ a_P_PWA
+    return a_I_PWA
+
+def get_PWA_incident_coeffs_for_rad_force_NMS(lu, piv, D_P_global, a_A_qj_global, N, E_global_mat):
+
+    a_I_qj_PWA = []
+
+    for n in range(N):
+        a_P_qj_PWA = lu_solve((lu, piv), D_P_global @ a_A_qj_global[n])
+        a_I_qj_PWA.append(E_global_mat @ a_P_qj_PWA)
+            
+    return a_I_qj_PWA 
+
+
+def get_added_mass_and_damping_matrices_NMS_PWA(a_A_qj_global, a_I_qj_PWA, G_global, A_j, B_j, omega, N, M, Q, Q_i_list):
+
+
+
+    F_R_global = np.zeros((Q,Q), dtype=np.complex128)
+    col = 0   
+    for n in range(N): # moving wec
+        for q_n in range(Q_i_list[n]): # dof of moving WEC n
+            row = 0
+            for i in range(N): # influenced wec           
+
+                a_I_i_qj =  a_A_qj_global[n][(2*M+1)*i:(2*M+1)*(i+1),q_n] + a_I_qj_PWA[n][(2*M+1)*i:(2*M+1)*(i+1),q_n]
+
+    
+                for q_i in range(Q_i_list[i]): # dof of moving WEC n  
+
+                    if i != n:
+                        F_R_global[row, col] = (G_global[row, :] @ a_I_i_qj).flatten()
+                    elif i == n:
+                        F_R_global[row, col] = (omega**2 * A_j[row, col] - 1j * omega * B_j[row, col]) + (G_global[row, :] @ a_I_i_qj).flatten() 
+                    
+                    row += 1
+            col += 1
+
+    A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
+    B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array
+    return A_global, B_global
+
+def get_excitation_force_vector_NMS_PWA(a_I_PWA, a_P_global, G_global, Q, Q_i_list, N, M):
+
+    F_ex_global = np.zeros((Q,1), dtype=np.complex128)
+    prev_index = 0
+    for i in range(N): 
+        Q_i = Q_i_list[i]
+        F_ex_global[prev_index:prev_index+Q_i,:] = G_global[prev_index:prev_index+Q_i,:] @ (a_P_global[i*(2*M+1):(i+1)*(2*M+1)] + a_I_PWA[i*(2*M+1):(i+1)*(2*M+1)])
+        prev_index = prev_index + Q_i
+    return F_ex_global
+
+
+def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q, N, M, D_P_global_mat, E_global_mat, G_global, max_s, perc_conv, CSR=True):
+
+    a_I_total_global = []
+    max_order_s_rad_vec = np.zeros(Q)
+
+    dof_count = 0
+
+    for j in range(N):
+        a_I_total_global_q_j_all_orders = np.zeros((N*(2*M+1),max_s), dtype=np.complex128)
+        a_I_total_global_q_j = np.zeros((N*(2*M+1),1), dtype=np.complex128)
+        for q_j in range(Q_i_list[j]):  
+            a_I_total_global.append(np.zeros((N*(2*M+1),Q_i_list[j]), dtype=np.complex128))      
+
+            a_I_total_global_q_j = a_A_qj_global[j][:,q_j].reshape(-1,1)
+            a_I_total_global_q_j_all_orders[:,0] = np.squeeze(a_I_total_global_q_j)
+
+            # s=0 scattered coeffs
+            a_P_global_all_orders = np.zeros((N*(N-1),max_s), dtype=np.complex128)
+            a_P_global_all_orders[:,0] = D_P_global_mat @ a_A_qj_global[j][:,q_j]
+
+            # s>0 scattered coeffs
+            s = 1 # order of scattering
+            c = 100 # percent converge
+            a_P_global_new = np.zeros((N*(N-1),1), dtype=np.complex128)
+            while s <= max_s-1 and c >= perc_conv:
+                a_P_global_new[:,0] = D_P_global_times_E_global_mat @ a_P_global_all_orders[:,s-1]
+                a_P_global_all_orders[:,s] = a_P_global_new[:,0]
+
+                a_I_total_global_q_j = (a_I_total_global_q_j + E_global_mat @ a_P_global_all_orders[:,s].reshape(-1,1))  
+                a_I_total_global_q_j_all_orders[:,s] = np.squeeze(a_I_total_global_q_j)
+
+                c = 100 * np.linalg.norm(a_I_total_global_q_j_all_orders[:,s-1]-a_I_total_global_q_j_all_orders[:,s])/np.linalg.norm(a_I_total_global_q_j_all_orders[:,s])
+                s = s + 1
+
+            max_order_s_rad_vec[dof_count] = s
+            a_I_total_global[j][:,q_j] = np.squeeze(a_I_total_global_q_j)
+            dof_count = dof_count + 1
+
+
+    F_R_global = np.zeros((Q,Q), dtype=np.complex128)
+    col = 0   
+    for n in range(N): # moving wec
+        for q_n in range(Q_i_list[n]): # dof of moving WEC n
+            row = 0
+            for i in range(N): # influenced wec           
+
+                a_I_i_qj =  a_I_total_global[n][(2*M+1)*i:(2*M+1)*(i+1),q_n]
+
+    
+                for q_i in range(Q_i_list[i]): # dof of moving WEC n  
+
+                    if i != n:
+                        F_R_global[row, col] = (G_global[row, :] @ a_I_i_qj).flatten()
+                    elif i == n:
+                        F_R_global[row, col] = (omega**2 * A_j[row, col] - 1j * omega * B_j[row, col]) + (G_global[row, :] @ a_I_i_qj).flatten() 
+                    
+                    row += 1
+            col += 1
+
+    A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
+    B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array
+
+    A_global = (1/omega**2) * np.real(F_R_global) # Added mass matrix for array
+    B_global = (-1/omega) * np.imag(F_R_global) # Radiation damping matrix for array
+    return A_global, B_global, max_order_s_rad_vec
+
+
+def get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_global_mat, E_global_mat, a_P_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True):
+
+    # s=0 scattered coeffs
+    a_P_global_all_orders = np.zeros((N*(N-1),max_s), dtype=np.complex128)
+    a_I_global_all_orders = np.zeros((N*(2*M+1),max_s), dtype=np.complex128)
+    a_I_total_global = np.zeros((N*(2*M+1),1), dtype=np.complex128)
+    a_I_total_global = a_P_global
+    a_I_global_all_orders[:,0] = np.squeeze(a_I_total_global)
+
+    a_P_global_all_orders[:,0] = np.squeeze(D_P_global_mat @ a_P_global) 
+
+    # s>0 scattered coeffs
+    s = 1 # order of scattering
+    c = 100 # percent convergence
+    a_P_global_new = np.zeros((N*(N-1),1), dtype=np.complex128)
+    while s <= max_s-1 and c >= perc_conv:
+        a_P_global_new[:,0] = D_P_global_times_E_global_mat @ a_P_global_all_orders[:, s-1]
+        a_P_global_all_orders[:,s] = a_P_global_new[:,0]
+        
+        a_I_total_global = (a_I_total_global + E_global_mat @ a_P_global_all_orders[:,s].reshape(-1,1))  
+
+        a_I_global_all_orders[:,s] = np.squeeze(a_I_total_global)
+
+        # Compute convergence
+        c = 100 * np.linalg.norm(a_I_global_all_orders[:,s-1]-a_I_global_all_orders[:,s])/np.linalg.norm(a_I_global_all_orders[:,s])
+
+        s = s + 1
+
+    max_order_s_diff = s 
+
+    F_ex_global = np.zeros((Q,1), dtype=np.complex128)
+    prev_index = 0
+    for n in range(N): 
+        Q_i = Q_i_list[n]
+        F_ex_global[prev_index:prev_index+Q_i] = G_global[prev_index:prev_index+Q_i,:] @ a_I_total_global[n*(2*M+1):(n+1)*(2*M+1),:]  
+        prev_index = prev_index + Q_i 
+
+    return F_ex_global, max_order_s_diff
