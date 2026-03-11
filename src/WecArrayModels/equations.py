@@ -345,7 +345,7 @@ def get_global_radiated_wave_coeffs(a_R_qj_global, T_global, N, M, Q, Q_i_list):
 
 
 def zero_out(array):
-    tolerance=np.max(array)*0.01
+    tolerance=np.max(array)*0.0001 # 0.01%
     A = array
     bool_array = np.abs(A)<tolerance
     A[bool_array]=0
@@ -538,7 +538,7 @@ def get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_glob
 
 
 
-def get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True):
+def get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR):
 
     # s=0 scattered coeffs
     a_D_global_all_orders = np.zeros((N*(2*M+1),max_s), dtype=np.complex128)
@@ -684,7 +684,7 @@ def get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global):
 
     return D_P_global_mat
 
-def get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=True):
+def get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR):
 
     if CSR:
         E_global_mat = zero_out(E_global_mat)
@@ -759,7 +759,7 @@ def get_excitation_force_vector_NMS_PWA(a_I_PWA, a_P_global, G_global, Q, Q_i_li
     return F_ex_global
 
 
-def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q, N, M, D_P_global_mat, E_global_mat, G_global, max_s, perc_conv, CSR=True):
+def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q, N, M, D_P_global_mat, E_global_mat, G_global, max_s, perc_conv, CSR):
 
     a_I_total_global = []
     max_order_s_rad_vec = np.zeros(Q)
@@ -787,7 +787,7 @@ def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a
                 a_P_global_new[:,0] = D_P_global_times_E_global_mat @ a_P_global_all_orders[:,s-1]
                 a_P_global_all_orders[:,s] = a_P_global_new[:,0]
 
-                a_I_total_global_q_j = (a_I_total_global_q_j + E_global_mat @ a_P_global_all_orders[:,s].reshape(-1,1))  
+                a_I_total_global_q_j = (a_I_total_global_q_j + E_global_mat @ a_P_global_all_orders[:,s-1].reshape(-1,1))  
                 a_I_total_global_q_j_all_orders[:,s] = np.squeeze(a_I_total_global_q_j)
 
                 c = 100 * np.linalg.norm(a_I_total_global_q_j_all_orders[:,s-1]-a_I_total_global_q_j_all_orders[:,s])/np.linalg.norm(a_I_total_global_q_j_all_orders[:,s])
@@ -826,7 +826,7 @@ def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a
     return A_global, B_global, max_order_s_rad_vec
 
 
-def get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_global_mat, E_global_mat, a_P_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=True):
+def get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_global_mat, E_global_mat, a_P_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR):
 
     # s=0 scattered coeffs
     a_P_global_all_orders = np.zeros((N*(N-1),max_s), dtype=np.complex128)
@@ -845,7 +845,7 @@ def get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_globa
         a_P_global_new[:,0] = D_P_global_times_E_global_mat @ a_P_global_all_orders[:, s-1]
         a_P_global_all_orders[:,s] = a_P_global_new[:,0]
         
-        a_I_total_global = (a_I_total_global + E_global_mat @ a_P_global_all_orders[:,s].reshape(-1,1))  
+        a_I_total_global = (a_I_total_global + E_global_mat @ a_P_global_all_orders[:,s-1].reshape(-1,1))  
 
         a_I_global_all_orders[:,s] = np.squeeze(a_I_total_global)
 

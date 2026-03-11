@@ -34,12 +34,12 @@ colors = {
 }
 
 
-marker_list = ['o', 's', 'D', '^', '<', 'v', '>', 'x', 'h', 'p']
+marker_list = ['o', 's', 'D', '^', 'v', '<', '>', 'x', 'h', 'p']
 color_list = [colors["deep_purple"],
               colors["crimson_red"],
+              colors["mid_green"], 
               colors["vivid_orange"],
-              colors["royal_blue"],  
-              colors["mid_green"],              
+              colors["royal_blue"],               
               colors["deep_teal"],
               colors["lavender"],
               colors["burnt_orange"],
@@ -54,7 +54,7 @@ def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
     l_width_max = 3
     m_size_max = 6
     l_width_min = 0.5
-    m_size_min = 3
+    m_size_min = 2
     l_width_vec = np.linspace(l_width_max,l_width_min,num_methods)
     m_size_vec = np.linspace(m_size_max,m_size_min,num_methods)
     lab_size = 12
