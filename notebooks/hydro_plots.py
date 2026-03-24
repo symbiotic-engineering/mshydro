@@ -34,7 +34,7 @@ colors = {
 }
 
 
-marker_list = ['o', 's', 'D', '^', 'v', '<', '>', 'x', 'h', 'p']
+marker_list = ['o', 's', 'D', '^', 'v', '<', '>', 'x', 'h', 'p', '*']
 color_list = [colors["deep_purple"],
               colors["crimson_red"],
               colors["mid_green"], 
@@ -44,7 +44,8 @@ color_list = [colors["deep_purple"],
               colors["lavender"],
               colors["burnt_orange"],
               colors["cyan_teal"],
-              colors["hot_pink"],]
+              colors["hot_pink"],
+              colors["bright_green"]]
 
 def plot_hydrodynamic_coefficinets(list_of_methods, list_of_data, start_ind):
     num_omega = len(list_of_data[0])

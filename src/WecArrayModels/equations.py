@@ -15,9 +15,14 @@ from scipy.sparse import csr_matrix
 
 
 
+def get_max_radial_dim(mesh, scale=1.1):
+    points = np.array(mesh.vertices)
+    max_radial_dim = np.max(np.sqrt(points[:, 0]**2 + points[:, 1]**2))            
+    r_0 = max_radial_dim*scale # Add slightly more than panel size!
+    return r_0
 
-
-
+def H2eEnvelope(k0Lij):
+    return np.sqrt(2/(np.pi*k0Lij))
 
 
 
@@ -42,10 +47,7 @@ def get_isolated_radiation_properties(isolated_body, omega, M, k_0, h, g, N_thet
     
     # Cylindrical surface method for radiated wave coeffs
     # Probe potential
-    points = np.array(isolated_body.mesh.vertices)
-    max_radial_dim = np.max(np.sqrt(points[:, 0]**2 + points[:, 1]**2))
-    
-    r_0 = max_radial_dim*1.1 # Add slightly more than panel size!
+    r_0 = get_max_radial_dim(isolated_body.mesh, scale=1.1)
 
     start_time = time.time()
     
@@ -122,11 +124,7 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
 
     beta_vals = np.linspace(0, 2*np.pi, num_beta)
     # Cylindrical surface method for scattered wave coeffs
-    points = np.array(isolated_body.mesh.vertices)
-    max_radial_dim = np.max(np.sqrt(points[:, 0]**2 + points[:, 1]**2))
-
-
-    r_0 = max_radial_dim*1.1 # Add slightly more than panel size!
+    r_0 = get_max_radial_dim(isolated_body.mesh, scale=1.1)
 
     potential_points = np.zeros((N_theta, N_h, num_beta), dtype=np.complex128)
     theta_vals = np.linspace(0, 2*np.pi, N_theta)
@@ -295,7 +293,7 @@ def get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y):
 
 
 
-def get_global_transformation_matrix(X, Y, k_0, N, M):
+def get_global_transformation_matrix(X, Y, k_0, N, M, cut_off_distance=None, max_radial_dim_list=None, percent_decay=None):
     size = N * (2*M+1)
     T_global = np.zeros((size, size), dtype=np.complex128)
     m_vals = np.arange(-M, M+1)
@@ -305,17 +303,23 @@ def get_global_transformation_matrix(X, Y, k_0, N, M):
     n_mat = m_vals[None, :]     # (1, 2M+1)
     diff_mat = m_mat - n_mat    # (2M+1, 2M+1)
     
-    for i in range(N):
-        for j in range(N):
+    for i in range(N): # influneced
+        for j in range(N): # scattering or radiating from
             if i != j:
                 L_ij = np.sqrt((X[i] - X[j])**2 + (Y[i] - Y[j])**2)
                 alpha_ij = np.arctan2(Y[i] - Y[j], X[i] - X[j])
-                
-                # Compute T_ij with broadcasting
-                T_ij = hankel2e(diff_mat, k_0 * L_ij) \
-                     * np.exp(-1j * k_0 * L_ij) \
-                     * np.exp(1j * diff_mat * alpha_ij)
-                    #  * np.exp(-1j * diff_mat * alpha_ij)
+
+                if max_radial_dim_list!=None:
+                    cut_off_distance = 2/(np.pi*k_0 * (percent_decay * H2eEnvelope(max_radial_dim_list[j]*k_0)/100)**2)
+
+                if cut_off_distance is None or L_ij<cut_off_distance:
+                    # Compute T_ij with broadcasting
+                    T_ij = hankel2e(diff_mat, k_0 * L_ij) \
+                        * np.exp(-1j * k_0 * L_ij) \
+                        * np.exp(1j * diff_mat * alpha_ij)
+                else:
+                    # print('Ignoring coupling between WEC ' + str(i) + ' and WEC ' + str(j))
+                    T_ij = np.zeros_like(diff_mat)                
                 
                 # Assign transposed block
                 T_global[(2*M+1)*i:(2*M+1)*(i+1),
@@ -661,7 +665,7 @@ def d_ki(k_0, M, L_ki, alpha_ki, D_i):
     d_ki_vec = h_ki(k_0, M, L_ki, alpha_ki) @ D_i
     return d_ki_vec
 
-def R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global):
+def R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global, cut_off_distance=None, max_radial_dim_list=None, percent_decay=None):
     N = len(L_ij_mat[:,0])
     R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1)), dtype=np.complex128)
     i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case
@@ -670,17 +674,26 @@ def R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global):
     for i in range(N):
         if i!=k:
             D_i = D_global[(2*M+1)*i:(2*M+1)*(i+1),(2*M+1)*i:(2*M+1)*(i+1)]
-            d_ki_vec = d_ki(k_0, M, L_ki_mat[k,i], alpha_ki_mat[k,i], D_i) 
+
+            if max_radial_dim_list is not None:
+                    cut_off_distance = 2/(np.pi*k_0 * (percent_decay * H2eEnvelope(max_radial_dim_list[i]*k_0)/100)**2)
+
+            if cut_off_distance is None or L_ki_mat[k,i]<cut_off_distance: # account for interaction
+                d_ki_vec = d_ki(k_0, M, L_ki_mat[k,i], alpha_ki_mat[k,i], D_i) 
+            else: # ignore interaction
+                # print('Ignoring coupling between WEC ' + str(k) + ' and WEC ' + str(i))
+                d_ki_vec = np.zeros(2*M+1) 
+
             R_k_times_D_k_P_mat[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1)] = d_ki_vec
             i_ex_k += 1
 
     return R_k_times_D_k_P_mat
 
-def get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global):
+def get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global, cut_off_distance=None, max_radial_dim_list=None, percent_decay=None):
     N = len(L_ij_mat[:,0])
     D_P_global_mat = np.zeros((N*(N-1),N*(2*M+1)), dtype=np.complex128)
     for k in range(N):
-        D_P_global_mat[k*(N-1):(k+1)*(N-1),:] = R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global)
+        D_P_global_mat[k*(N-1):(k+1)*(N-1),:] = R_k_times_D_k_P(k, k_0, M, L_ij_mat, alpha_ij_mat, D_global, cut_off_distance, max_radial_dim_list, percent_decay)
 
     return D_P_global_mat
 
@@ -789,7 +802,6 @@ def get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a
 
                 a_I_total_global_q_j = (a_I_total_global_q_j + E_global_mat @ a_P_global_all_orders[:,s-1].reshape(-1,1))  
                 a_I_total_global_q_j_all_orders[:,s] = np.squeeze(a_I_total_global_q_j)
-
                 c = 100 * np.linalg.norm(a_I_total_global_q_j_all_orders[:,s-1]-a_I_total_global_q_j_all_orders[:,s])/np.linalg.norm(a_I_total_global_q_j_all_orders[:,s])
                 s = s + 1
 
@@ -864,3 +876,35 @@ def get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_globa
         prev_index = prev_index + Q_i 
 
     return F_ex_global, max_order_s_diff
+
+# Sove functions (turn into methods of interaction solver and make them parallelizable)
+import src.WecArrayModels as wam
+def MS_solve(fluidenvironment, arraylayout, arraymesh, bodyproperties, isolated_body_settings, settings):
+    # Define isolated body problem
+    isolatedbodyproblem = wam.IsolatedBodyProblem(bodyproperties,arraymesh,fluidenvironment)
+    isolatedbodyproblem.create_unique_bodies()
+    isolatedbodysolver = wam.IsolatedBodySolver()
+    # Radiation and diffraction characteristics
+    M = isolated_body_settings['M']
+    N_theta = isolated_body_settings['N_theta']
+    N_h = isolated_body_settings['N_h']
+    N_beta = isolated_body_settings['N_beta']
+    z_axisymmetry = isolated_body_settings['z_axisymmetry']
+    rad_chars = isolatedbodysolver.RadiationSolve(isolatedbodyproblem, M, N_theta, N_h, save_isolated_props = True, use_saved_isolated_props = True)
+    dif_chars = isolatedbodysolver.DiffractionSolve(isolatedbodyproblem, M, N_theta, N_h, N_beta, z_axisymmetry, save_isolated_props = True, use_saved_isolated_props = True)
+    iso_body_runtime = isolatedbodysolver.runtimes
+    # Create isolated body properties
+    isolatedbodyproperties = wam.IsolatedBodyProperties(isolatedbodyproblem, rad_chars, dif_chars)
+    interactionproblem = wam.InteractionProblem(arraylayout,fluidenvironment,isolatedbodyproperties,bodyproperties,arraymesh)
+    interactionproblem.get_global_matrices()
+    # NMS
+    interactionsolver = wam.InteractionSolver()
+    A_MS, B_MS, max_order_s_rad_vec = interactionsolver.RadiationSolve(interactionproblem,settings)
+    F_ex_MS, max_order_s_diff_vec = interactionsolver.DiffractionSolve(interactionproblem,settings)
+    MS_runtime = interactionsolver.runtimes
+    MS_total_runtime = MS_runtime['RadiationSolve'] + MS_runtime['DiffractionSolve'] +  iso_body_runtime['RadiationSolve'] + iso_body_runtime['DiffractionSolve']
+    return A_MS, B_MS, F_ex_MS, MS_total_runtime, max_order_s_rad_vec, max_order_s_diff_vec
+
+
+
+    
