@@ -9,6 +9,11 @@ import pickle
 import os
 from scipy.linalg import lu_factor, lu_solve
 from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+plt.rcParams['font.family'] = 'serif'
+plt.rcParams['text.usetex'] = True
+
 
 
 
@@ -906,5 +911,63 @@ def MS_solve(fluidenvironment, arraylayout, arraymesh, bodyproperties, isolated_
     return A_MS, B_MS, F_ex_MS, MS_total_runtime, max_order_s_rad_vec, max_order_s_diff_vec
 
 
+# Grid generating function
 
+def grid_layout(sep_dis, 
+                num_rows, 
+                num_cols, 
+                num_WECs=None, 
+                fill_first="column", 
+                rot_angle=0.0, 
+                X_translate=0.0, 
+                Y_translate=0.0,
+                radii=None,
+                plot=False):
+    
+    # determine number of WECs if not specified
+    if num_WECs==None:
+        num_WECs = num_rows*num_cols
+
+    # first WEC always initiated at origin. To change this, just set nonzero x_translate or y_translate
+    [X_mesh, Y_mesh] = np.meshgrid(np.arange(0,num_cols)*sep_dis,np.arange(0,num_rows)*sep_dis)
+
+    # combine
+    if fill_first=="row":
+        X_Y = np.vstack((X_mesh.flatten(),Y_mesh.flatten())) 
+    elif fill_first=="column":
+        X_Y = np.vstack((X_mesh.T.flatten(),Y_mesh.T.flatten())) 
+
+    # compute rotation matrix
+    rot_mat = [[np.cos(rot_angle), -np.sin(rot_angle)],[np.sin(rot_angle), np.cos(rot_angle)]]
+
+    # rotate array
+    X_Y_rot = rot_mat @ X_Y
+
+    # translate array
+    X_tran = X_Y_rot[0,:] + X_translate
+    Y_tran = X_Y_rot[1,:] + Y_translate
+
+    # truncate array
+    X = X_tran[:num_WECs]
+    Y = Y_tran[:num_WECs]
+
+    # plot centers
+    if plot:
+        fig, ax = plt.subplots()
+        if radii is None:            
+            ax.scatter(X, Y, color='black',s=20)
+        else:
+            for i in range(num_WECs):
+                circle = plt.Circle((X[i], Y[i]), radii[i], color='black', fill=False, linewidth=1.5)
+                ax.add_patch(circle)
+            ax.scatter(X, Y, color='black',s=2)
+
+
+        ax.set_xlabel("X Distance [m]",fontsize=16)
+        ax.set_ylabel("Y Distance [m]",fontsize=16)
+        ax.axis('equal')
+
+    # automatically check that bodies are not overlapping
+
+    return X, Y
     

@@ -131,10 +131,11 @@ class CapytaineSolver:
             } 
 
         diff_prob = cpt.DiffractionProblem(body=wec_array, wave_direction=beta, omega=omega, water_depth=h)                       # diffraction
-        
+        print('diff_prob',diff_prob)
         
         # solve
         diff_result = solver.solve(diff_prob,keep_details=(True))
+        print('diff_result',diff_result)
         dataset = cpt.assemble_dataset([diff_result])
 
         # Flatten all DOFs into one global list
