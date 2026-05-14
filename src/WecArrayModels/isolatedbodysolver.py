@@ -157,7 +157,8 @@ class IsolatedBodySolver:
             #     print("Isolated diffraction properties not saved.")
 
         DiffractionCharacteristics = {'Force_Transfer_Matrices' : G_i_list, 'Diffraction_Transfer_Matrices' : D_i_list}
-
+        # print(f"G_i_list {G_i_list}")
+        # print(f"D_i_list {D_i_list}")
         return DiffractionCharacteristics
 
 

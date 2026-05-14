@@ -213,6 +213,7 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
             int_z = np.trapz(Integrand, z_vals, axis=1)
             a_D_beta[i, k] = np.trapz(int_z, theta_vals)
     end_time = time.time()
+    # print(f"a_D_beta: {a_D_beta}")
 
 
     if z_axisymmetry == False:
@@ -237,7 +238,10 @@ def get_force_and_diffraction_transfer_matrices(isolated_body, M, h, k_0, omega,
 
 
         # A_pinv = np.linalg.pinv(a_P_beta.T)       # (2M+1, num_beta) this was already computed
-        D_i = a_D_beta @ A_pinv.T                 # (2M+1, 2M+1)
+        D_i = a_D_beta @ A_pinv.T                # (2M+1, 2M+1)
+
+        # print(f"a_P_beta: {a_P_beta}")
+        # print(f"F_ex_beta: {F_ex_beta}")
 
     elif z_axisymmetry == True:
         print('TBD')
