@@ -1,252 +1,445 @@
-# InteractionSolver Class
-# CapytaineSolver Class
-from .utils import log_runtime
 import numpy as np
-from scipy.special import hankel2e 
-from scipy import optimize
-import capytaine as cpt
-import time
-import hashlib
-import json
-import pickle
-import os
-from scipy.linalg import lu_factor, lu_solve
-from scipy.sparse import csr_matrix
-
-from .interactionproblem import InteractionProblem
-from .equations import *
-from .constants import *
+import xarray as xr
+import pandas as pd
+import joblib # type: ignore
+from .defaultvalues import (_default_environment_settings,
+                            _default_isolated_body_solver_settings,
+                            _default_interaction_solver_settings,
+                            _default_matrix_settings)
+from .matrixoperations import MatrixOperations
+from .interactionproblemsandresults import (InteractionProblem,
+                                               CylindricalWaveInteractionProblem,
+                                               PlaneWaveInteractionProblem,
+                                               CylindricalWaveDiffractionInteractionProblem,
+                                               CylindricalWaveRadiationInteractionProblem,
+                                               PlaneWaveDiffractionInteractionProblem,
+                                               PlaneWaveRadiationInteractionProblem,
+                                               InteractionResult,
+                                               DiffractionInteractionResult,
+                                               RadiationInteractionResult,
+                                               CylindricalWaveInteractionResult,
+                                               PlaneWaveInteractionResult,
+                                               CylindricalWaveDiffractionInteractionResult,
+                                               CylindricalWaveRadiationInteractionResult,
+                                               PlaneWaveDiffractionInteractionResult,
+                                               PlaneWaveRadiationInteractionResult)
+from .isolatedbody import IsolatedBody, IsolatedBodySolver
+from .globaldata import GlobalData
 
 class InteractionSolver:
-
-    def __init__(self):
-        # Create a dictionary to hold the durations of each solve
-        self.runtimes = {}
-    
-    @log_runtime
-    def RadiationSolve(self,
-                       interactionproblem:InteractionProblem,
-                       settings:dict):
+    def __init__(self, *,
+                        waveform=_default_interaction_solver_settings["waveform"],
+                        multiple_scattering_method=_default_interaction_solver_settings["multiple_scattering_method"],
+                        maximum_scattering_order=_default_interaction_solver_settings["maximum_scattering_order"],
+                        percent_convergence_between_iterations=_default_interaction_solver_settings["percent_convergence_between_iterations"],
+                        cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+                        percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"],
+                        truncation_order=_default_isolated_body_solver_settings["truncation_order"],
+                        N_beta=_default_isolated_body_solver_settings["N_beta"],
+                        N_theta=_default_isolated_body_solver_settings["N_theta"],
+                        N_h=_default_isolated_body_solver_settings["N_h"],
+                        matrix_product_method=_default_matrix_settings["matrix_product_method"],
+                        matrix_product_atol=_default_matrix_settings["absolute_tolerance_for_zeroing"],
+                        matrix_product_rtol=_default_matrix_settings["relative_tolerance_for_zeroing"],
+                        matrix_product_use_last_output=_default_matrix_settings["matrix_product_use_last_output"],
+                        matrix_product_save_input_and_output=_default_matrix_settings["matrix_product_save_input_and_output"],
+                        linear_solve_method=_default_matrix_settings["linear_solve_method"],
+                        linear_solve_atol=_default_matrix_settings["GMRES_atol"],
+                        linear_solve_use_last_output=_default_matrix_settings["linear_solve_use_last_output"],
+                        linear_solve_save_input_and_output=_default_matrix_settings["linear_solve_save_input_and_output"],
+                        use_saved_isolatedbodies=_default_isolated_body_solver_settings["use_saved_isolatedbodies"],
+                        save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"],
+                        z_axisymmetry=_default_isolated_body_solver_settings["z_axisymmetry"],
+                        n_jobs=_default_isolated_body_solver_settings["n_jobs"],
+                        n_threads=_default_isolated_body_solver_settings["n_threads"]):
         
-        #unpack
-        omega = interactionproblem.fluidenvironment.omega
-        h = interactionproblem.fluidenvironment.h
-        a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
-        A_j = interactionproblem.global_isolated_added_mass
-        B_j = interactionproblem.global_isolated_damping
-        G_global = interactionproblem.global_force_transfer_matrix
-        D_global = interactionproblem.global_diffraction_transfer_matrix
-        arraylayout = interactionproblem.arraylayout
-        X = arraylayout.X
-        Y = arraylayout.Y
-        gamma = arraylayout.gamma
-        beta = interactionproblem.fluidenvironment.beta
-        dof_list = interactionproblem.bodyproperties.dof_list
-
-        M = int((len(a_A_qj_global[0][:,0])-1)/2)
-        N = len(X)
-        Q_i_list = np.array([len(dofs) for dofs in dof_list], dtype=int)
-        Q = np.sum(Q_i_list)
-
-        # Assign cut-off distance
-        cutoff = settings.get('cut-off distance')
-        percent = settings.get('percent decay before cutting-off')
-        if cutoff is None and percent is None:
-            cut_off_distance=None # no cut-off
-            max_radial_dim_list = None
-            percent_decay = None
-        elif cutoff is not None and percent is None:
-            cut_off_distance=settings['cut-off distance'] # specifiy cut-off distance directly
-            max_radial_dim_list = None 
-            percent_decay = None
-        elif percent is not None:
-            mesh_list = interactionproblem.arraymesh.mesh_list
-            max_radial_dim_list = [] # specifiy cut-off distance through percent decay of      
-            for mesh in mesh_list:
-                max_radial_dim_list.append(get_max_radial_dim(mesh))            
-            cut_off_distance = None 
-            percent_decay = settings['percent decay before cutting-off']
-            if cutoff is not None:
-                print("Using percent decay before cutting-off instead of cut-off distance")      
-
-        # general calcs
-        k_0 = get_k_0(h,g,omega)
-        a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
-        T_global = get_global_transformation_matrix(X, Y, k_0, N, M, cut_off_distance, max_radial_dim_list, percent_decay)
-        a_A_qj_global = get_global_radiated_wave_coeffs(a_A_qj_global, T_global, N, M, Q, Q_i_list)
+        self.waveform=waveform
+        self.multiple_scattering_method=multiple_scattering_method
+        self.maximum_scattering_order=maximum_scattering_order
+        self.percent_convergence_between_iterations=percent_convergence_between_iterations
+        self.cut_off_distance=cut_off_distance
+        self.percent_decay_before_cut_off=percent_decay_before_cut_off 
+        self.truncation_order=truncation_order
+        self.N_beta=N_beta
+        self.N_theta=N_theta
+        self.N_h=N_h
+        self.matrix_product_method=matrix_product_method
+        self.matrix_product_atol=matrix_product_atol
+        self.matrix_product_rtol=matrix_product_rtol
+        self.matrix_product_use_last_output=matrix_product_use_last_output
+        self.matrix_product_save_input_and_output=matrix_product_save_input_and_output
+        self.linear_solve_method=linear_solve_method
+        self.linear_solve_atol=linear_solve_atol
+        self.linear_solve_use_last_output=linear_solve_use_last_output
+        self.linear_solve_save_input_and_output=linear_solve_save_input_and_output
+        self.use_saved_isolatedbodies=use_saved_isolatedbodies
+        self.save_isolatedbodies=save_isolatedbodies
+        self.z_axisymmetry=z_axisymmetry
+        self.n_jobs=n_jobs
+        self.n_threads=n_threads
 
 
-        if 'array interactions' not in settings or True==settings['array interactions']:
 
-            if 'waveform' not in settings or 'cylindrical'==settings['waveform']: # general cylindrical wave form for scattered and radiaterd waves
+    def NMS_solver(self,
+                   D_eff,
+                   T_eff,
+                   a_A_eff,
+                   matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
+        # D_eff = D_global or D_P_global
+        # T_eff = T_global or E_global
+        # a_A_eff = a_A_I_global or a_A_R_global
+        D_size = len(D_eff[:,0])
+        D_times_T = MatrixOperations().D_times_T_matrix_product(D=D_eff,
+                                                      T=T_eff,
+                                                      method=self.matrix_product_method,
+                                                      atol=self.matrix_product_atol,
+                                                      rtol=self.matrix_product_rtol,
+                                                      block_size=matrix_product_block_size,
+                                                      use_last_output=self.matrix_product_use_last_output,
+                                                      save_input_and_output=self.matrix_product_save_input_and_output) 
+        a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_size)-D_times_T),
+                                                  b=(D_eff@a_A_eff),
+                                                  method=self.linear_solve_method,
+                                                  atol=self.linear_solve_atol,
+                                                  use_last_output=self.linear_solve_use_last_output,
+                                                  save_input_and_output=self.linear_solve_save_input_and_output)
+        return a_D_eff
 
-                D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=False)     
+    def IMS_solver(self,
+                   D_eff,
+                   T_eff,
+                   a_A_eff,
+                   matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
+        # D_eff = D_global or D_P_global
+        # T_eff = T_global or E_global
+        # a_A_eff = a_A_I_global or a_A_R_global
+        D_size = len(D_eff[:,0])
+        a_I_len = len(a_A_eff)
+        max_s = self.maximum_scattering_order
+        perc_conv = self.percent_convergence_between_iterations
 
-                if settings['version'] == 'noniterative':
-                    # print('NMS Rad')
-                    reuse_LU = settings['reuse LU']
-                    lu, piv = get_LU_decomp_DT(D_global_times_T_global, N, M)
-                    a_D_qj_global = get_diffracted_wave_coeffs_for_rad_force_NMS(lu, piv, D_global_times_T_global, D_global, a_A_qj_global, N, M, Q, reuse_LU)
-                    A_global, B_global = get_added_mass_and_damping_matrices_NMS(a_A_qj_global, T_global, a_D_qj_global,
-                                                                                G_global, A_j, B_j, omega, N, M, Q, Q_i_list)  
-                    max_order_s_rad_vec = None 
-                    
+        # Note, this is not cumulative
+        a_D_eff_all_orders = np.zeros((D_size,max_s), dtype=np.complex128)            
 
-                elif settings['version'] == 'iterative':
-                    # print('IMS Rad')
-                    max_s = settings['maximum order of scattering']
-                    perc_conv = settings['percent convergence']
-                    A_global, B_global, max_order_s_rad_vec = get_added_mass_and_damping_matrices_IMS(D_global_times_T_global, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q,
-                                                                            N, M, D_global, T_global, G_global, max_s, perc_conv, CSR=False)
-                    
-            elif 'plane'==settings['waveform']: # plane wave form for scattered and radiated waves
-                
-                L_ij_mat, alpha_ij_mat = get_L_ij_and_alpha_ij(X, Y, N)
-                E_global_mat = get_E_global(N, M, alpha_ij_mat)
-                D_P_global_mat = get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global, cut_off_distance, max_radial_dim_list, percent_decay)
-                D_P_global_times_E_global_mat = get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=False)
-                    
-                if settings['version'] == 'noniterative':
-                    # print('PWA NMS Rad')
-                    lu, piv = get_LU_decomp_D_P_E(D_P_global_times_E_global_mat, N)
-                    a_I_qj_PWA = get_PWA_incident_coeffs_for_rad_force_NMS(lu, piv, D_P_global_mat, a_A_qj_global, N, E_global_mat)
-                    A_global, B_global = get_added_mass_and_damping_matrices_NMS_PWA(a_A_qj_global, a_I_qj_PWA, G_global, A_j, B_j, omega, N, M, Q, Q_i_list)
-                    max_order_s_rad_vec = None
+        for s in range(max_s):
+            if s==0:
+                a_D_eff_all_orders[:,0] = D_eff @ a_A_eff 
+                a_D_eff = a_D_eff_all_orders[:,0] # Note, a_D_eff is cumulative 
+            else:
+                D_times_T = MatrixOperations().D_times_T_matrix_product(D=D_eff,
+                                                      T=T_eff,
+                                                      method=self.matrix_product_method,
+                                                      atol=self.matrix_product_atol,
+                                                      rtol=self.matrix_product_rtol,
+                                                      block_size=matrix_product_block_size,
+                                                      use_last_output=self.matrix_product_use_last_output,
+                                                      save_input_and_output=self.matrix_product_save_input_and_output)    
+                a_D_eff_all_orders[:,s] = D_times_T @ a_D_eff_all_orders[:,s-1] 
+                a_D_eff += a_D_eff_all_orders[:,s]
+                c = 100 * np.linalg.norm(a_D_eff_all_orders[:,s])/np.linalg.norm(a_D_eff)
+                if c < perc_conv:
+                    break
 
-                elif settings['version'] == 'iterative':
-                    # print('PWA IMS Rad')
-                    max_s = settings['maximum order of scattering']
-                    perc_conv = settings['percent convergence']
-                    A_global, B_global, max_order_s_rad_vec = get_added_mass_and_damping_matrices_IMS_PWA(D_P_global_times_E_global_mat, a_A_qj_global, A_j, B_j, omega, Q_i_list, Q,
-                                                                            N, M, D_P_global_mat, E_global_mat, G_global, max_s, perc_conv, CSR=False)
-        elif settings['array interactions']==False: # WECs are hydrodynamically uncoupled
-            A_global = A_j
-            B_global = B_j
-            max_order_s_rad_vec = None
-
-        return A_global, B_global, max_order_s_rad_vec
+        return a_D_eff, s
     
 
+    def MS_solver(self,
+                  D_eff,
+                  T_eff,
+                  a_A_eff,
+                  matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
 
+        if self.multiple_scattering_method=='noniterative':
+            a_D_eff = self.NMS_solver(D_eff,
+                                      T_eff,
+                                      a_A_eff,
+                                      matrix_product_block_size=matrix_product_block_size)
+            s = None                
+        elif self.multiple_scattering_method=='iterative':
+            a_D_eff, s = self.IMS_solver(D_eff,
+                                         T_eff,
+                                         a_A_eff,
+                                         matrix_product_block_size=matrix_product_block_size)
+        return a_D_eff, s
+    
+    
+    def compute_force_from_cylindrical_waves(self, a_A_global, a_D_global, T_global, G_global):
+        a_I_global = T_global @ a_D_global
+        force = G_global @ (a_A_global + a_I_global)
+        return force
+    
+    def compute_force_from_plane_waves(self, a_A_global, a_P_global, E_global, G_global):
+        a_I_global = E_global @ a_P_global
+        force = G_global @ (a_A_global + a_I_global)
+        return force 
 
-    @log_runtime
-    def DiffractionSolve(self,
-                       interactionproblem:InteractionProblem,
-                       settings:dict):
-        
-        #unpack
-        omega = interactionproblem.fluidenvironment.omega
-        h = interactionproblem.fluidenvironment.h
-        a_A_qj_global = interactionproblem.global_rad_wave_coefs_list
-        A_j = interactionproblem.global_isolated_added_mass
-        B_j = interactionproblem.global_isolated_damping
-        G_global = interactionproblem.global_force_transfer_matrix
-        D_global = interactionproblem.global_diffraction_transfer_matrix
-        arraylayout = interactionproblem.arraylayout
-        X = arraylayout.X
-        Y = arraylayout.Y
-        gamma = arraylayout.gamma
-        beta = interactionproblem.fluidenvironment.beta
-        dof_list = interactionproblem.bodyproperties.dof_list
+    def solve(self, interactionproblem):
+  
+        G_global = interactionproblem.G_global
+        omega = interactionproblem.omega
+        dof_list = interactionproblem.dof_list
 
-        M = int((len(a_A_qj_global[0][:,0])-1)/2)
-        N = len(X)
-        Q_i_list = np.array([len(dofs) for dofs in dof_list], dtype=int)
-        Q = np.sum(Q_i_list)
-
-        # Assign cut-off distance
-        cutoff = settings.get('cut-off distance')
-        percent = settings.get('percent decay before cutting-off')
-        if cutoff is None and percent is None:
-            cut_off_distance=None # no cut-off
-            max_radial_dim_list = None
-            percent_decay = None
-        elif cutoff is not None and percent is None:
-            cut_off_distance=settings['cut-off distance'] # specifiy cut-off distance directly
-            max_radial_dim_list = None 
-            percent_decay = None
-        elif percent is not None:
-            mesh_list = interactionproblem.arraymesh.mesh_list
-            max_radial_dim_list = [] # specifiy cut-off distance through percent decay of      
-            for mesh in mesh_list:
-                max_radial_dim_list.append(get_max_radial_dim(mesh))            
-            cut_off_distance = None 
-            percent_decay = settings['percent decay before cutting-off']
-            if cutoff is not None:
-                print("Using percent decay before cutting-off instead of cut-off distance")   
-
-        # general calcs
-        k_0 = get_k_0(h,g,omega)
-        a_P_global = get_ambient_incident_wave_coeffs(N, M, beta, k_0, X, Y)
-        T_global = get_global_transformation_matrix(X, Y, k_0, N, M, cut_off_distance, max_radial_dim_list, percent_decay)
-
-
-        if 'array interactions' not in settings or True==settings['array interactions']:
-
-            if 'waveform' not in settings or 'cylindrical'==settings['waveform']: # general cylindrical wave form for scattered and radiaterd waves
-                    
-                D_global_times_T_global = get_D_global_times_T_global(D_global, T_global, N, M, CSR=False)
-                
-                if settings['version'] == 'noniterative':
-                    # print('NMS Diff')
-                    reuse_LU = settings['reuse LU']
-                    lu, piv = get_LU_decomp_DT(D_global_times_T_global, N, M)
-                    a_D_vec = get_diffracted_wave_coeffs_for_ex_force_NMS(lu, piv, D_global, a_P_global, N, M)
-                    F_ex_global = get_excitation_force_vector_NMS(T_global, a_P_global, a_D_vec, G_global, Q, Q_i_list, N, M)
-                    max_order_s_diff = None
-                
-                elif settings['version'] == 'iterative':
-                    # print('IMS Diff')
-                    max_s = settings['maximum order of scattering']
-                    perc_conv = settings['percent convergence']
-                    F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS(D_global_times_T_global, D_global, a_P_global, T_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=False)
+        if isinstance(interactionproblem,CylindricalWaveInteractionProblem):
+            D_global = interactionproblem.D_global
+            T_global = interactionproblem.T_global
+            block_size = 2*interactionproblem.truncation_order + 1 #2M+1
             
-            elif 'plane'==settings['waveform']: # plane wave form for scattered and radiated waves
+            if isinstance(interactionproblem,CylindricalWaveDiffractionInteractionProblem):
+                a_A_I_global = interactionproblem.a_A_I_global
+                a_D_global, s = self.MS_solver(D_global,
+                                               T_global,
+                                               a_A_I_global,
+                                               matrix_product_block_size=block_size)
+                force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
+                result = CylindricalWaveDiffractionInteractionResult(
+                    interactionproblem=interactionproblem,
+                    a_D_global=a_D_global,
+                    force=force,
+                    scattering_order=s)
+                
+            elif isinstance(interactionproblem,CylindricalWaveRadiationInteractionProblem):
+                a_A_R_global = interactionproblem.a_A_R_global
+                a_D_global, s = self.MS_solver(D_global,
+                                               T_global,
+                                               a_A_R_global,
+                                               matrix_product_block_size=block_size)
+                A_vec = interactionproblem.added_mass
+                B_vec = interactionproblem.radiation_damping
+                force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
+                result = CylindricalWaveRadiationInteractionResult(
+                    interactionproblem=interactionproblem,
+                    a_D_global=a_D_global,
+                    force=force,
+                    scattering_order=s) 
+                           
+        if isinstance(interactionproblem,PlaneWaveInteractionProblem):
+            D_P_global = interactionproblem.D_P_global
+            E_global = interactionproblem.E_global
+            block_size = None
 
-                L_ij_mat, alpha_ij_mat = get_L_ij_and_alpha_ij(X, Y, N)
-                E_global_mat = get_E_global(N, M, alpha_ij_mat)
-                D_P_global_mat = get_D_P_global(k_0, M, L_ij_mat, alpha_ij_mat, D_global, cut_off_distance, max_radial_dim_list, percent_decay)
-                D_P_global_times_E_global_mat = get_D_P_global_times_E_global(E_global_mat, D_P_global_mat, CSR=True)
-                    
-                if settings['version'] == 'noniterative':
-                    # print('PWA NMS Diff')
-                    lu, piv = get_LU_decomp_D_P_E(D_P_global_times_E_global_mat, N)
-                    a_I_PWA = get_PWA_incident_coeffs_for_ex_force_NMS(lu, piv, D_P_global_mat, a_P_global, E_global_mat)
-                    F_ex_global = get_excitation_force_vector_NMS_PWA(a_I_PWA, a_P_global, G_global, Q, Q_i_list, N, M)
-                    max_order_s_diff = None
+            if isinstance(interactionproblem,PlaneWaveDiffractionInteractionProblem):
+                a_A_I_global = interactionproblem.a_A_I_global
+                a_P_global, s = self.MS_solver(D_P_global,
+                                               E_global,
+                                               a_A_I_global,
+                                               matrix_product_block_size=block_size)
+                force = self.compute_force_from_plane_waves(a_A_I_global, a_P_global, E_global, G_global)
+                result = PlaneWaveDiffractionInteractionResult(
+                    interactionproblem=interactionproblem,
+                    a_P_global=a_P_global,
+                    force=force,
+                    scattering_order=s)                
 
-                elif settings['version'] == 'iterative':
-                    # print('PWA IMS Diff')
-                    max_s = settings['maximum order of scattering']
-                    perc_conv = settings['percent convergence']
-                    F_ex_global, max_order_s_diff = get_excitation_force_vector_IMS_PWA(D_P_global_times_E_global_mat, D_P_global_mat, E_global_mat, a_P_global, G_global, Q, Q_i_list, N, M, max_s, perc_conv, CSR=False)
-        
-        elif settings['array interactions']==False: # WECs are hydrodynamically uncoupled
-
-            F_ex_global = np.zeros((Q,1), dtype=np.complex128)
-            prev_index = 0
-            for i in range(N): 
-                Q_i = Q_i_list[i]
-                F_ex_global[prev_index:prev_index+Q_i,:] = G_global[prev_index:prev_index+Q_i,:] @ a_P_global[i*(2*M+1):(i+1)*(2*M+1)]
-                prev_index = prev_index + Q_i
-            max_order_s_diff = None
-
-        return F_ex_global, max_order_s_diff
+            elif isinstance(interactionproblem,PlaneWaveRadiationInteractionProblem):
+                a_A_R_global = interactionproblem.a_A_R_global
+                a_P_global, s = self.MS_solver(D_P_global,
+                                               E_global,
+                                               a_A_R_global,
+                                               matrix_product_block_size=block_size)
+                A_vec = interactionproblem.added_mass
+                B_vec = interactionproblem.radiation_damping
+                force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_plane_waves(a_A_R_global, a_P_global, E_global, G_global)
+                result = PlaneWaveRadiationInteractionResult(
+                    interactionproblem=interactionproblem,
+                    a_P_global=a_P_global,
+                    force=force,
+                    scattering_order=s)
+        return result
     
-    
-    
-    
+    def solve_group_of_problems(self, group):
+        # sequentially solve problems in the same group (same omega) so caching can be used.
+        group_results = [self.solve(interactionproblem) for interactionproblem in group]
+        return group_results
 
-
-
-
-
-
-
-
-        
+    def solve_all(self, interactionproblems):
+        if self.n_jobs==1:
+            # solve problems sequentially 
+            results = [self.solve(interactionproblem) for interactionproblem in interactionproblems]
+        else: 
+            # solve problems in parallel. This is done by grouping problems into groups with 
+            # the same omega. Then, each job is to solve all problems associated with the same 
+            # omega. This is useful for taking advantage of parallelization and caching matrices
+            # that are the same for problems with the same omega.
+            groups_of_problems = self.group_problems_for_paralellization(interactionproblems)
 
             
-            
 
+            with joblib.parallel_config(backend='loky', inner_max_num_threads=self.n_threads):
+                    parallel = joblib.Parallel(return_as="generator", n_jobs=self.n_jobs)
+                    groups_of_results = parallel(joblib.delayed(self.solve_group_of_problems)(group) for group in groups_of_problems)
+
+            results = []
+            for group_results in groups_of_results:
+                results.extend(group_results)
+                       
+        return results
+
+    def assemble_hydrodynamic_coefficients(self,
+                                           results,
+                                           omegas,
+                                           wavenumbers,
+                                           betas,
+                                           water_depth=_default_environment_settings["water_depth"],
+                                           rho=_default_environment_settings["rho"],
+                                           g=_default_environment_settings["g"]):
+        h=water_depth
+        dof_list = results[0].interactionproblem.dof_list
+        dofs = []
+        for item in dof_list:
+            if isinstance(item, object):
+                dofs.extend(item) 
+            else:
+                dofs.append(item) 
         
+        N_dof = len(results[0].force)
+        N_omega = len(omegas)
+        N_beta = len(betas)        
+
+        excitation_force_dict = {}
+        added_mass_dict = {}
+        radiation_damping_dict = {}
+
+        for result in results:
+            if isinstance(result, DiffractionInteractionResult):
+                omega = result.interactionproblem.omega
+                beta = result.interactionproblem.beta
+                force = result.force
+                excitation_force_dict[(omega, beta)] = force
+            if isinstance(result, RadiationInteractionResult):
+                omega = result.interactionproblem.omega
+                radiating_dof = result.interactionproblem.radiating_dof
+                force = result.force
+                added_mass_dict[(omega, radiating_dof)] = (1/omega**2) * np.real(force)
+                radiation_damping_dict[(omega, radiating_dof)] = (-1/omega) * np.imag(force)
+
+        inertia_matrix_array = np.zeros((N_dof, N_dof))
+        hydrostatic_stiffness_array = np.zeros((N_dof, N_dof))
+        added_mass_array = np.zeros((N_omega, N_dof, N_dof))
+        radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
+        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
+
+        for i_omega, omega in enumerate(omegas):
+            for i_rad_dof, radiating_dof in enumerate(dofs):
+
+                added_mass_array[i_omega,i_rad_dof,:] = added_mass_dict[(omega, radiating_dof)]
+                radiation_damping_array[i_omega,i_rad_dof,:] = radiation_damping_dict[(omega, radiating_dof)]
+
+            for i_beta, beta in enumerate(betas):
+                excitation_force_array[i_omega,i_beta,:] = excitation_force_dict[(omega, beta)]
+
+        influenced_dof_cat = pd.Categorical(dofs)
+        radiating_dof_cat = pd.Categorical(dofs)
+
+        # Create the Dataset
+        hydrodynamic_coefficients = xr.Dataset(
+            data_vars={
+                "added_mass": (["omega", "radiating_dof", "influenced_dof"], added_mass_array),
+                "radiation_damping": (["omega", "radiating_dof", "influenced_dof"], radiation_damping_array),
+                "excitation_force": (["omega", "wave_direction", "influenced_dof"], excitation_force_array),
+                "inertia_matrix": (["influenced_dof", "radiating_dof"], inertia_matrix_array),
+                "hydrostatic_stiffness": (["influenced_dof", "radiating_dof"], hydrostatic_stiffness_array)
+            },
+            coords={
+                "g":g,
+                "rho":rho,
+                "water_depth":h,
+                "forward_speed":0.0,
+                "wave_direction": betas,
+                "omega": omegas,
+                "radiating_dof": radiating_dof_cat,
+                "influenced_dof": influenced_dof_cat,
+                "period": ("omega", (2*np.pi)/omegas), # seconds
+                "wavenumber": ("omega", wavenumbers), # rad/m
+                "wavelength": ("omega", (2*np.pi)/wavenumbers)                
+            }
+        )        
+
+        return hydrodynamic_coefficients
+    
+    
+    def group_problems_for_paralellization(self, problems):
+        # make lists of problems corresponding to the same omega, and put these lists into a list
+
+        omegas = list({problem.omega for problem in problems})
+
+        list_of_lists_of_problems = []
+        for omega in omegas:
+            list_of_problems = []
+            for problem in problems:
+                if problem.omega==omega:
+                    list_of_problems.append(problem)
+            list_of_lists_of_problems.append(list_of_problems)
+        return list_of_lists_of_problems    
+
+    
+    def compute_hydrodynamic_coefficients(self,
+                                          floatingbody_list,
+                                          X_vec,
+                                          Y_vec,
+                                          gamma_vec,
+                                          omegas,
+                                          betas,
+                                          water_depth=_default_environment_settings["water_depth"],
+                                          rho=_default_environment_settings["rho"],
+                                          g=_default_environment_settings["g"]):
+        
+        N_beta=self.N_beta
+        N_theta=self.N_theta
+        N_h=self.N_h
+        z_axisymmetry=self.z_axisymmetry
+        M=self.truncation_order
+        N = len(floatingbody_list)
+        h = water_depth
+
+        ibs = IsolatedBodySolver(N_beta=N_beta,
+                                 N_theta=N_theta,
+                                 N_h=N_h,
+                                 truncation_order=M,
+                                 use_saved_isolatedbodies=self.use_saved_isolatedbodies,
+                                 save_isolatedbodies=self.save_isolatedbodies,
+                                 z_axisymmetry=z_axisymmetry)
+        
+        isolatedbody_list = ibs.compute_isolated_properties(floatingbody_list,
+                                                            omegas,
+                                                            water_depth=water_depth,
+                                                            rho=rho,
+                                                            g=g)
+        
+        oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
+
+        k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
+        
+        globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
+                        X_locations=X_vec,
+                        Y_locations=Y_vec,
+                        orientation_angles=gamma_vec,
+                        wave_frequencies=omegas,
+                        wavenumbers=k_0_vec,
+                        wave_directions=betas,
+                        num_bodies=N,
+                        truncation_order=M)  
+        # Assemble data
+        globaldata.assemble_all_global_data(waveform=self.waveform,
+                                 cut_off_distance=self.cut_off_distance,
+                                 percent_decay_before_cut_off=self.percent_decay_before_cut_off)
+
+
+        # Generate list of interaction problems
+        interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform)
+
+        # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
+        results = self.solve_all(interactionproblems=interactionproblems)
+
+        # assemble the Xarray of hydrodynamic coeffcinets
+        hydrodynamic_coefficients = self.assemble_hydrodynamic_coefficients(results=results,
+                                                                            omegas=omegas,
+                                                                            wavenumbers=k_0_vec,
+                                                                            betas=betas,
+                                                                            water_depth=water_depth,
+                                                                            rho=rho,
+                                                                            g=g)      
+
+
+        return hydrodynamic_coefficients, globaldata, results      
+
+     
