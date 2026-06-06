@@ -25,6 +25,7 @@ from .interactionproblemsandresults import (InteractionProblem,
                                                PlaneWaveRadiationInteractionResult)
 from .isolatedbody import IsolatedBody, IsolatedBodySolver
 from .globaldata import GlobalData
+from .runtimetracker import RuntimeTracker
 
 class InteractionSolver:
     def __init__(self, *,
