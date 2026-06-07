@@ -52,7 +52,8 @@ class InteractionSolver:
                         save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"],
                         z_axisymmetry=_default_isolated_body_solver_settings["z_axisymmetry"],
                         n_jobs=_default_isolated_body_solver_settings["n_jobs"],
-                        n_threads=_default_isolated_body_solver_settings["n_threads"]):
+                        n_threads=_default_isolated_body_solver_settings["n_threads"],
+                        tracker=None):
         
         self.waveform=waveform
         self.multiple_scattering_method=multiple_scattering_method
@@ -78,8 +79,11 @@ class InteractionSolver:
         self.z_axisymmetry=z_axisymmetry
         self.n_jobs=n_jobs
         self.n_threads=n_threads
+        self.tracker = tracker or RuntimeTracker()
 
-
+    @property
+    def runtimes(self):
+        return self.tracker.runtimes
 
     def NMS_solver(self,
                    D_eff,
@@ -384,61 +388,67 @@ class InteractionSolver:
                                           rho=_default_environment_settings["rho"],
                                           g=_default_environment_settings["g"]):
         
-        N_beta=self.N_beta
-        N_theta=self.N_theta
-        N_h=self.N_h
-        z_axisymmetry=self.z_axisymmetry
-        M=self.truncation_order
-        N = len(floatingbody_list)
-        h = water_depth
+        with self.tracker.monitor("compute hydrodynamic coefficients"):            
+            N_beta=self.N_beta
+            N_theta=self.N_theta
+            N_h=self.N_h
+            z_axisymmetry=self.z_axisymmetry
+            M=self.truncation_order
+            N = len(floatingbody_list)
+            h = water_depth
 
-        ibs = IsolatedBodySolver(N_beta=N_beta,
-                                 N_theta=N_theta,
-                                 N_h=N_h,
-                                 truncation_order=M,
-                                 use_saved_isolatedbodies=self.use_saved_isolatedbodies,
-                                 save_isolatedbodies=self.save_isolatedbodies,
-                                 z_axisymmetry=z_axisymmetry)
+            with self.tracker.monitor("solve all isolated body problems"):
+                ibs = IsolatedBodySolver(N_beta=N_beta,
+                                        N_theta=N_theta,
+                                        N_h=N_h,
+                                        truncation_order=M,
+                                        use_saved_isolatedbodies=self.use_saved_isolatedbodies,
+                                        save_isolatedbodies=self.save_isolatedbodies,
+                                        z_axisymmetry=z_axisymmetry)
+                
+                isolatedbody_list = ibs.compute_isolated_properties(floatingbody_list,
+                                                                    omegas,
+                                                                    water_depth=water_depth,
+                                                                    rho=rho,
+                                                                    g=g)
+            
+            oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
+
+            k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
         
-        isolatedbody_list = ibs.compute_isolated_properties(floatingbody_list,
-                                                            omegas,
-                                                            water_depth=water_depth,
-                                                            rho=rho,
-                                                            g=g)
-        
-        oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
-
-        k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
-        
-        globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
-                        X_locations=X_vec,
-                        Y_locations=Y_vec,
-                        orientation_angles=gamma_vec,
-                        wave_frequencies=omegas,
-                        wavenumbers=k_0_vec,
-                        wave_directions=betas,
-                        num_bodies=N,
-                        truncation_order=M)  
-        # Assemble data
-        globaldata.assemble_all_global_data(waveform=self.waveform,
-                                 cut_off_distance=self.cut_off_distance,
-                                 percent_decay_before_cut_off=self.percent_decay_before_cut_off)
+            globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
+                            X_locations=X_vec,
+                            Y_locations=Y_vec,
+                            orientation_angles=gamma_vec,
+                            wave_frequencies=omegas,
+                            wavenumbers=k_0_vec,
+                            wave_directions=betas,
+                            num_bodies=N,
+                            truncation_order=M)  
+            
+            # Assemble data
+            with self.tracker.monitor("assemble global data"):
+                globaldata.assemble_all_global_data(waveform=self.waveform,
+                                        cut_off_distance=self.cut_off_distance,
+                                        percent_decay_before_cut_off=self.percent_decay_before_cut_off)
 
 
-        # Generate list of interaction problems
-        interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform)
+            # Generate list of interaction problems
+            interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform)
 
-        # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
-        results = self.solve_all(interactionproblems=interactionproblems)
+            # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
+            with self.tracker.monitor("solve all interaction problems"):
+                results = self.solve_all(interactionproblems=interactionproblems)
 
-        # assemble the Xarray of hydrodynamic coeffcinets
-        hydrodynamic_coefficients = self.assemble_hydrodynamic_coefficients(results=results,
-                                                                            omegas=omegas,
-                                                                            wavenumbers=k_0_vec,
-                                                                            betas=betas,
-                                                                            water_depth=water_depth,
-                                                                            rho=rho,
-                                                                            g=g)      
+            # assemble the Xarray of hydrodynamic coeffcinets
+            with self.tracker.monitor("assemble hydrodynamic coefficients"):
+                hydrodynamic_coefficients = self.assemble_hydrodynamic_coefficients(results=results,
+                                                                                    omegas=omegas,
+                                                                                    wavenumbers=k_0_vec,
+                                                                                    betas=betas,
+                                                                                    water_depth=water_depth,
+                                                                                    rho=rho,
+                                                                                    g=g)      
 
 
         return hydrodynamic_coefficients, globaldata, results      
