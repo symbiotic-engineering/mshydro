@@ -22,7 +22,9 @@ _default_interaction_solver_settings = {'waveform':'cylindrical',
                                 'maximum_scattering_order':20,
                                 'percent_convergence_between_iterations': 0.01,
                                 'cut_off_distance':None,
-                                'percent_decay_before_cut_off':None}
+                                'percent_decay_before_cut_off':None,
+                                'MBE_max_order':None,
+                                'MBE_order':None}
 
 _default_matrix_settings={"linear_solve_method":"LU",
                           "linear_solve_use_last_output":True,

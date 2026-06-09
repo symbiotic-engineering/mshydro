@@ -30,6 +30,7 @@ from .runtimetracker import RuntimeTracker
 class InteractionSolver:
     def __init__(self, *,
                         waveform=_default_interaction_solver_settings["waveform"],
+                        MBE_expansion_order=_default_interaction_solver_settings["MBE_expansion_order"],
                         multiple_scattering_method=_default_interaction_solver_settings["multiple_scattering_method"],
                         maximum_scattering_order=_default_interaction_solver_settings["maximum_scattering_order"],
                         percent_convergence_between_iterations=_default_interaction_solver_settings["percent_convergence_between_iterations"],
@@ -56,6 +57,7 @@ class InteractionSolver:
                         tracker=None):
         
         self.waveform=waveform
+        self.MBE_expansion_order=MBE_expansion_order
         self.multiple_scattering_method=multiple_scattering_method
         self.maximum_scattering_order=maximum_scattering_order
         self.percent_convergence_between_iterations=percent_convergence_between_iterations
@@ -434,7 +436,7 @@ class InteractionSolver:
 
 
             # Generate list of interaction problems
-            interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform)
+            interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform, MBE_max_order=self.MBE_expansion_order)
 
             # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
             with self.tracker.monitor("solve all interaction problems"):

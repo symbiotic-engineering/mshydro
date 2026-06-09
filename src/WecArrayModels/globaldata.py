@@ -24,6 +24,7 @@ from .interactionproblemsandresults import (InteractionProblem,
                                                CylindricalWaveRadiationInteractionResult,
                                                PlaneWaveDiffractionInteractionResult,
                                                PlaneWaveRadiationInteractionResult) 
+import itertools
 
 class GlobalData:
 
@@ -47,7 +48,8 @@ class GlobalData:
                  influenced_dofs=None,
                  radiating_dofs=None,
                  num_bodies=None,
-                 truncation_order=None               
+                 truncation_order=None,
+                 MBE_order=None               
                  ):
         self.isolatedbody_list = isolatedbody_list
         self.X_locations = X_locations
@@ -69,6 +71,7 @@ class GlobalData:
         self.radiating_dofs = radiating_dofs
         self.num_bodies = num_bodies
         self.truncation_order = truncation_order
+        self.MBE_order = MBE_order
 
 
     
@@ -90,6 +93,27 @@ class GlobalData:
             dof_count += N_inf_dofs_list[i]
         
         self.G_global = G_global
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        
     
     # Coordinate transformation matrix for general cylindrical wave form
     def assemble_global_T_matrix(self,
@@ -306,9 +330,11 @@ class GlobalData:
 
             # D_P_global (N-1)*N x (2*M+1)*N x N_omega
             self.assemble_global_D_P_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off)
-        
 
-    def global_data_to_problems(self, waveform=_default_interaction_solver_settings["waveform"]):
+
+
+
+    def _global_data_to_problems(self, waveform=_default_interaction_solver_settings["waveform"]):
 
         interactionproblems = []
 
@@ -327,7 +353,8 @@ class GlobalData:
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=self.num_bodies,
-                            truncation_order=self.truncation_order))
+                            truncation_order=self.truncation_order,
+                            MBE_order=self.MBE_order))
                     
                 elif waveform=='plane': # plane wave form for scattered and radiated waves
                     interactionproblems.append(
@@ -341,7 +368,8 @@ class GlobalData:
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=self.num_bodies,
-                            truncation_order=self.truncation_order))
+                            truncation_order=self.truncation_order,
+                            MBE_order=self.MBE_order))
             
             # Radiation problems
             for b, isolatedbody in enumerate(self.isolatedbody_list):
@@ -360,7 +388,8 @@ class GlobalData:
                                 radiation_damping=self.B_global[b][:,j,k],
                                 radiating_dof=rad_dof,
                                 num_bodies=self.num_bodies,
-                                truncation_order=self.truncation_order))
+                                truncation_order=self.truncation_order,
+                                MBE_order=self.MBE_order))
                         
                     elif waveform=='plane': # plane wave form for scattered and radiated waves
                         interactionproblems.append(
@@ -376,6 +405,101 @@ class GlobalData:
                             radiation_damping=self.B_global[b][:,j,k],
                             radiating_dof=rad_dof,
                             num_bodies=self.num_bodies,
-                            truncation_order=self.truncation_order))
+                            truncation_order=self.truncation_order,
+                            MBE_order=self.MBE_order))
+                        
         return interactionproblems
+    
+    def global_data_to_problems(self,
+                                waveform=_default_interaction_solver_settings["waveform"],
+                                MBE_max_order=_default_interaction_solver_settings["MBE_max_order"]):
+        
+        if MBE_max_order is None:
+            interactionproblems = self._global_data_to_problems(waveform=waveform)
+        
+        elif MBE_max_order is not None:
 
+            interactionproblems_for_all_orders = []
+
+            for MBE_order in range(MBE_max_order):
+
+                interactionproblems_for_order_num_bodies = []
+
+                # Generate list of global data for all groups of MBE_order bodies
+                list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order)                
+                
+                for global_data in list_of_global_data:
+                    interactionproblems_for_order_num_bodies.append(*global_data._global_data_to_problems(waveform=waveform))
+                    
+                interactionproblems_for_all_orders.append(*interactionproblems_for_order_num_bodies)   
+            
+            interactionproblems = interactionproblems_for_all_orders
+
+        return interactionproblems
+    
+
+    def assemble_global_data_list_for_MBE(self, MBE_order):
+
+        list_of_global_data = []
+
+        # Generate example of a valid inner list with correct number of True
+        base_elements = [True] * MBE_order + [False] * (self.num_bodies - MBE_order)
+
+        # Generate all possible combinations, where order matters ie. [[True False],[False, True]]
+        unique_combinations = sorted(list(set(itertools.permutations(base_elements))))
+
+        list_of_lists = [list(item) for item in unique_combinations]
+
+
+        array_indices = np.arange(0,self.num_bodies) 
+
+        list_of_isolated_body_indices = []
+        for list_tf in list_of_lists:
+            list_of_isolated_body_indices.append(array_indices[list_tf])
+
+        ############## ADD FILTER HERE #####################
+        # sift through list_of_isolated_body_indices to check 
+        # separation distance is less than cutoff. If its
+        # greater, remove index competely
+
+
+        for isolated_body_indices in list_of_isolated_body_indices:
+            global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices)
+            list_of_global_data.append(global_data)
+
+        return list_of_global_data   
+
+
+
+    # method for generayting assemble_global_data_for_MBE(num_bodies, isolated_body_indices)
+    def assemble_global_data_for_MBE(self, MBE_order, isolated_body_indices):
+
+        # info for full array problem (quantities in self are for full array for this method)
+        isolatedbody_list_old = self.isolatedbody_list
+        X_locations_old = self.X_locations
+        Y_locations_old = self.Y_locations
+        orientation_angles_old = self.orientation_angles
+
+        # info for sub array problem (MBE sub-problem)
+        isolatedbody_list_new = [isolatedbody_list_old[i] for i in isolated_body_indices]
+        X_locations_new = [X_locations_old[i] for i in isolated_body_indices]
+        Y_locations_new = [Y_locations_old[i] for i in isolated_body_indices]
+        orientation_angles_new = [orientation_angles_old[i] for i in isolated_body_indices]
+
+        globaldata = GlobalData(isolatedbody_list=isolatedbody_list_new,
+                            X_locations=X_locations_new,
+                            Y_locations=Y_locations_new,
+                            orientation_angles=orientation_angles_new,
+                            wave_frequencies=self.wave_frequencies,
+                            wavenumbers=self.wavenumbers,
+                            wave_directions=self.wave_directions,
+                            num_bodies=MBE_order,
+                            truncation_order=self.truncation_order,
+                            MBE_order=MBE_order)
+        
+        globaldata.assemble_all_global_data(waveform=self.waveform,
+                                        cut_off_distance=self.cut_off_distance,
+                                        percent_decay_before_cut_off=self.percent_decay_before_cut_off)
+
+
+        return globaldata
