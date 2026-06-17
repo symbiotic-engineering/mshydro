@@ -336,9 +336,13 @@ class GlobalData:
 
 
 
-    def _global_data_to_problems(self, waveform=_default_interaction_solver_settings["waveform"]):
+    def _global_data_to_problems(self, waveform=_default_interaction_solver_settings["waveform"], num_bodies=None):
 
         interactionproblems = []
+
+        # For MBE, set num_bodies for full array problem, not for MBE sub problem 
+        if num_bodies is None:
+            num_bodies = self.num_bodies
 
         for k, (omega, wavenumber) in enumerate(zip(self.wave_frequencies,self.wavenumbers)):
             # Diffraction problems
@@ -354,7 +358,7 @@ class GlobalData:
                             D_global=self.D_global[:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
-                            num_bodies=self.num_bodies,
+                            num_bodies=num_bodies,
                             truncation_order=self.truncation_order,
                             MBE_order=self.MBE_order,
                             MBE_body_indices=self.MBE_body_indices))
@@ -370,7 +374,7 @@ class GlobalData:
                             D_P_global=self.D_P_global[:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
-                            num_bodies=self.num_bodies,
+                            num_bodies=num_bodies,
                             truncation_order=self.truncation_order,
                             MBE_order=self.MBE_order,
                             MBE_body_indices=self.MBE_body_indices))
@@ -391,7 +395,7 @@ class GlobalData:
                                 added_mass=self.A_global[b][:,j,k],
                                 radiation_damping=self.B_global[b][:,j,k],
                                 radiating_dof=rad_dof,
-                                num_bodies=self.num_bodies,
+                                num_bodies=num_bodies,
                                 truncation_order=self.truncation_order,
                                 MBE_order=self.MBE_order,
                                 MBE_body_indices=self.MBE_body_indices))
@@ -409,7 +413,7 @@ class GlobalData:
                             added_mass=self.A_global[b][:,j,k],
                             radiation_damping=self.B_global[b][:,j,k],
                             radiating_dof=rad_dof,
-                            num_bodies=self.num_bodies,
+                            num_bodies=num_bodies,
                             truncation_order=self.truncation_order,
                             MBE_order=self.MBE_order,
                             MBE_body_indices=self.MBE_body_indices))
@@ -425,19 +429,21 @@ class GlobalData:
         
         elif MBE_max_order is not None:
 
+            num_bodies = self.num_bodies
+
             interactionproblems_for_all_orders = []
 
             for MBE_order in range(MBE_max_order):
 
-                interactionproblems_for_order_num_bodies = []
+                interactionproblems_for_MBE_order = []
 
                 # Generate list of global data for all groups of MBE_order bodies
                 list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order)                
                 
                 for global_data in list_of_global_data:
-                    interactionproblems_for_order_num_bodies.append(*global_data._global_data_to_problems(waveform=waveform))
+                    interactionproblems_for_MBE_order.append(*global_data._global_data_to_problems(waveform=waveform,num_bodies=num_bodies))
                     
-                interactionproblems_for_all_orders.append(*interactionproblems_for_order_num_bodies)   
+                interactionproblems_for_all_orders.append(*interactionproblems_for_MBE_order)   
             
             interactionproblems = interactionproblems_for_all_orders
 
