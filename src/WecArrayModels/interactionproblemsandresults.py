@@ -1,5 +1,14 @@
 class InteractionProblem:
-    def __init__(self, *, G_global=None, dof_list=None, omega=None, wavenumber=None, num_bodies=None, truncation_order=None, MBE_order=None):
+    def __init__(self, *,
+                 G_global=None,
+                 dof_list=None,
+                 omega=None,
+                 wavenumber=None,
+                 num_bodies=None,
+                 truncation_order=None,
+                 MBE_order=None,
+                 MBE_body_indices=None):
+        
         self.G_global = G_global
         self.dof_list = dof_list
         self.omega = omega
@@ -7,6 +16,7 @@ class InteractionProblem:
         self.num_bodies = num_bodies
         self.truncation_order = truncation_order
         self.MBE_order = MBE_order
+        self.MBE_body_indices = MBE_body_indices
 
 class CylindricalWaveInteractionProblem(InteractionProblem):
     def __init__(self, *, T_global=None, D_global=None, **kwargs):

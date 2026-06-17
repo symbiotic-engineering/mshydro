@@ -49,7 +49,8 @@ class GlobalData:
                  radiating_dofs=None,
                  num_bodies=None,
                  truncation_order=None,
-                 MBE_order=None               
+                 MBE_order=None,
+                 MBE_body_indices=None               
                  ):
         self.isolatedbody_list = isolatedbody_list
         self.X_locations = X_locations
@@ -72,6 +73,7 @@ class GlobalData:
         self.num_bodies = num_bodies
         self.truncation_order = truncation_order
         self.MBE_order = MBE_order
+        self.MBE_body_indices = MBE_body_indices
 
 
     
@@ -354,7 +356,8 @@ class GlobalData:
                             beta=beta,
                             num_bodies=self.num_bodies,
                             truncation_order=self.truncation_order,
-                            MBE_order=self.MBE_order))
+                            MBE_order=self.MBE_order,
+                            MBE_body_indices=self.MBE_body_indices))
                     
                 elif waveform=='plane': # plane wave form for scattered and radiated waves
                     interactionproblems.append(
@@ -369,7 +372,8 @@ class GlobalData:
                             beta=beta,
                             num_bodies=self.num_bodies,
                             truncation_order=self.truncation_order,
-                            MBE_order=self.MBE_order))
+                            MBE_order=self.MBE_order,
+                            MBE_body_indices=self.MBE_body_indices))
             
             # Radiation problems
             for b, isolatedbody in enumerate(self.isolatedbody_list):
@@ -389,7 +393,8 @@ class GlobalData:
                                 radiating_dof=rad_dof,
                                 num_bodies=self.num_bodies,
                                 truncation_order=self.truncation_order,
-                                MBE_order=self.MBE_order))
+                                MBE_order=self.MBE_order,
+                                MBE_body_indices=self.MBE_body_indices))
                         
                     elif waveform=='plane': # plane wave form for scattered and radiated waves
                         interactionproblems.append(
@@ -406,7 +411,8 @@ class GlobalData:
                             radiating_dof=rad_dof,
                             num_bodies=self.num_bodies,
                             truncation_order=self.truncation_order,
-                            MBE_order=self.MBE_order))
+                            MBE_order=self.MBE_order,
+                            MBE_body_indices=self.MBE_body_indices))
                         
         return interactionproblems
     
@@ -460,7 +466,9 @@ class GlobalData:
         ############## ADD FILTER HERE #####################
         # sift through list_of_isolated_body_indices to check 
         # separation distance is less than cutoff. If its
-        # greater, remove index competely
+        # greater, remove index competely. Will have to 
+        # coordinate with what I do for assemble_hydrdyanic_coefficnts
+        #  (going from results to actual coeffs)
 
 
         for isolated_body_indices in list_of_isolated_body_indices:
@@ -495,7 +503,8 @@ class GlobalData:
                             wave_directions=self.wave_directions,
                             num_bodies=MBE_order,
                             truncation_order=self.truncation_order,
-                            MBE_order=MBE_order)
+                            MBE_order=MBE_order,
+                            MBE_body_indices=isolated_body_indices)
         
         globaldata.assemble_all_global_data(waveform=self.waveform,
                                         cut_off_distance=self.cut_off_distance,
