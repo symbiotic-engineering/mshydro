@@ -24,7 +24,7 @@ from .interactionproblemsandresults import (InteractionProblem,
                                                CylindricalWaveRadiationInteractionResult,
                                                PlaneWaveDiffractionInteractionResult,
                                                PlaneWaveRadiationInteractionResult) 
-import itertools
+from .manybodyexpansion import ManyBodyExpansion
 
 class GlobalData:
 
@@ -454,20 +454,7 @@ class GlobalData:
 
         list_of_global_data = []
 
-        # Generate example of a valid inner list with correct number of True
-        base_elements = [True] * MBE_order + [False] * (self.num_bodies - MBE_order)
-
-        # Generate all possible combinations, where order matters ie. [[True False],[False, True]]
-        unique_combinations = sorted(list(set(itertools.permutations(base_elements))))
-
-        list_of_lists = [list(item) for item in unique_combinations]
-
-
-        array_indices = np.arange(0,self.num_bodies) 
-
-        list_of_isolated_body_indices = []
-        for list_tf in list_of_lists:
-            list_of_isolated_body_indices.append(array_indices[list_tf])
+        list_of_isolated_body_indices = ManyBodyExpansion.generate_list_of_indices(MBE_order, self.num_bodies)
 
         ############## ADD FILTER HERE #####################
         # sift through list_of_isolated_body_indices to check 

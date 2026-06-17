@@ -28,4 +28,5 @@ from .globaldata import GlobalData
 from .interactionsolver import InteractionSolver
 from .utils import log_runtime
 from .runtimetracker import RuntimeTracker
+from .manybodyexpansion import ManyBodyExpansion
 
