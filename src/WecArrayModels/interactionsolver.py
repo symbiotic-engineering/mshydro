@@ -31,7 +31,7 @@ from .manybodyexpansion import ManyBodyExpansion
 class InteractionSolver:
     def __init__(self, *,
                         waveform=_default_interaction_solver_settings["waveform"],
-                        MBE_expansion_order=_default_interaction_solver_settings["MBE_expansion_order"],
+                        MBE_max_order=_default_interaction_solver_settings["MBE_max_order"],
                         multiple_scattering_method=_default_interaction_solver_settings["multiple_scattering_method"],
                         maximum_scattering_order=_default_interaction_solver_settings["maximum_scattering_order"],
                         percent_convergence_between_iterations=_default_interaction_solver_settings["percent_convergence_between_iterations"],
@@ -58,7 +58,7 @@ class InteractionSolver:
                         tracker=None):
         
         self.waveform=waveform
-        self.MBE_expansion_order=MBE_expansion_order
+        self.MBE_max_order=MBE_max_order
         self.multiple_scattering_method=multiple_scattering_method
         self.maximum_scattering_order=maximum_scattering_order
         self.percent_convergence_between_iterations=percent_convergence_between_iterations
@@ -311,24 +311,36 @@ class InteractionSolver:
         radiation_damping_dict = {}
 
         for result in results:
-            MBE_body_indices = tuple(result.interaction_problem.MBE_body_indices)
-            MBE_order = result.interaction_problem.MBE_order
+            MBE_body_indices = tuple(result.interactionproblem.MBE_body_indices)
+            MBE_order = result.interactionproblem.MBE_order
             omega = result.interactionproblem.omega
             force = result.force
+
+            dof_list = result.interactionproblem.dof_list
+            dofs = []
+            for item in dof_list:
+                if isinstance(item, object):
+                    dofs.extend(item) 
+                else:
+                    dofs.append(item) 
+        
             if isinstance(result, DiffractionInteractionResult):
                 beta = result.interactionproblem.beta
-                excitation_force_dict[(omega, beta, MBE_order, MBE_body_indices)] = force
+                for i, inf_dof in enumerate(dofs):
+                    excitation_force_dict[(inf_dof, omega, beta, MBE_order, MBE_body_indices)] = force[i]
+
             if isinstance(result, RadiationInteractionResult):
                 radiating_dof = result.interactionproblem.radiating_dof
-                added_mass_dict[(omega, radiating_dof, MBE_order, MBE_body_indices)] = (1/omega**2) * np.real(force)
-                radiation_damping_dict[(omega, radiating_dof, MBE_order, MBE_body_indices)] = (-1/omega) * np.imag(force)
+                for i, inf_dof in enumerate(dofs):
+                    added_mass_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)] = (1/omega**2) * np.real(force[i])
+                    radiation_damping_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)] = (-1/omega) * np.imag(force[i])
 
         return excitation_force_dict, added_mass_dict, radiation_damping_dict
     
     
     def assemble_dicts(self, results):
 
-        if self.MBE_expansion_order is None:
+        if self.MBE_max_order is None:
             return self._assemble_dicts(results)        
         else:
             return self.assemble_dicts_for_MBE(results)
@@ -364,17 +376,18 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dofs, num_bodies):
+                                omegas, betas, dof_list, dofs):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
         N_beta=len(betas)
+        num_bodies = len(dof_list)
 
         added_mass_array = np.zeros((N_omega, N_dof, N_dof))
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
         excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
         
-        MBE_orders = np.arange(0, self.MBE_expansion_order)+1 #1,2,3,...,MBE_max_order
+        MBE_orders = np.arange(0, self.MBE_max_order)+1 #1,2,3,...,MBE_max_order
         
         for MBE_order in MBE_orders:
             if MBE_order==1:
@@ -385,7 +398,7 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dofs, indices)
+                                omegas, betas, dof_list, dofs, indices)
                 added_mass_array+=A_1_total
                 radiation_damping_array+=B_1_total
                 excitation_force_array+=f_ex_1_total
@@ -398,13 +411,12 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dofs, num_bodies)
+                                omegas, betas, dof_list, dofs)
                 added_mass_array+=delta_A_total
                 radiation_damping_array+=delta_B_total
                 excitation_force_array+=delta_f_ex_total
                         
-        return excitation_force_array, added_mass_array, radiation_damping_array 
-    
+        return excitation_force_array, added_mass_array, radiation_damping_array     
 
     
     # Sum all hydro coefficients for all groups of MBE_order bodies with indices in "indices" 
@@ -412,7 +424,7 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dofs, indices):
+                                omegas, betas, dof_list, dofs, indices):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
@@ -422,20 +434,34 @@ class InteractionSolver:
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
         excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
-        list_of_indices = ManyBodyExpansion.generate_combinations_of_indices(indices, MBE_order) # all of same order
+        list_of_indices = ManyBodyExpansion().generate_combinations_of_indices(indices, MBE_order) # all of same order
+
+        print(f"list_of_indices inside compute_total_psi: {list_of_indices}")
 
         for MBE_body_indices in list_of_indices:
 
-            for i_omega, omega in enumerate(omegas):
-                for i_rad_dof, radiating_dof in enumerate(dofs):
+             # get dofs for MBE subproblem
+            MBE_dofs = []
+            for index in MBE_body_indices:
+                MBE_dofs.extend(dof_list[index])
 
-                    # NEED INFLUENCED INDICES TOO
+            print(f"MBE_dofs: {MBE_dofs}")
 
-                    added_mass_array[i_omega,i_rad_dof,:] += added_mass_dict[(omega, radiating_dof, MBE_order, MBE_body_indices)]
-                    radiation_damping_array[i_omega,i_rad_dof,:] += radiation_damping_dict[(omega, radiating_dof, MBE_order, MBE_body_indices)]
+            for inf_dof in MBE_dofs:
+                for i_omega, omega in enumerate(omegas):
 
-                for i_beta, beta in enumerate(betas):
-                    excitation_force_array[i_omega,i_beta,:] += excitation_force_dict[(omega, beta, MBE_order, MBE_body_indices)]
+                    i_inf_dof = dofs.index(inf_dof)
+
+                    for radiating_dof in MBE_dofs: 
+
+                        i_rad_dof = dofs.index(radiating_dof)                     
+
+                        added_mass_array[i_omega,i_rad_dof,i_inf_dof] += added_mass_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)]
+                        radiation_damping_array[i_omega,i_rad_dof,i_inf_dof] += radiation_damping_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)]
+
+                    for i_beta, beta in enumerate(betas):
+        
+                        excitation_force_array[i_omega,i_beta,i_inf_dof] += excitation_force_dict[(inf_dof, omega, beta, MBE_order, MBE_body_indices)]
 
         return added_mass_array, radiation_damping_array, excitation_force_array
     
@@ -445,7 +471,7 @@ class InteractionSolver:
                             excitation_force_dict,
                             added_mass_dict,
                             radiation_damping_dict,
-                            omegas, betas, dofs, indices):
+                            omegas, betas, dof_list, dofs, indices):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
@@ -457,11 +483,11 @@ class InteractionSolver:
         
         for mbe_order in range(MBE_order):
             sign = (-1)**(mbe_order)
-            A, B, f_ex = self.compute_total_psi((MBE_order-mbe_order), 
+            A, B, f_ex = self.compute_total_psi(MBE_order-mbe_order, 
                                                 excitation_force_dict,
                                                 added_mass_dict,
                                                 radiation_damping_dict,
-                                                omegas, betas, dofs, indices)
+                                                omegas, betas, dof_list, dofs, indices)
             delta_A += sign*A
             delta_B += sign*B
             delta_f_ex += sign*f_ex 
@@ -475,26 +501,26 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dofs, num_bodies):
+                                omegas, betas, dof_list, dofs):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
         N_beta=len(betas)
+        num_bodies = len(dof_list)
 
         delta_A_total = np.zeros((N_omega, N_dof, N_dof))
         delta_B_total = np.zeros((N_omega, N_dof, N_dof))
         delta_f_ex_total = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
-        list_of_indices = ManyBodyExpansion.generate_list_of_indices(MBE_order, num_bodies) 
+        list_of_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, num_bodies) 
 
         # go through all groups of MBE_order bodies and add the coefficients
         for indices in list_of_indices:        
-            delta_A, delta_B, delta_f_ex = self.compute_delta_psi(self,
-                                                                MBE_order,
+            delta_A, delta_B, delta_f_ex = self.compute_delta_psi(MBE_order,
                                                                 excitation_force_dict,
                                                                 added_mass_dict,
                                                                 radiation_damping_dict,
-                                                                omegas, betas, dofs, indices)
+                                                                omegas, betas, dof_list, dofs, indices)
             
             delta_A_total += delta_A
             delta_B_total += delta_B
@@ -509,9 +535,9 @@ class InteractionSolver:
                        excitation_force_dict,
                        added_mass_dict,
                        radiation_damping_dict,
-                       omegas, betas, dofs, num_bodies):
+                       omegas, betas, dof_list, dofs):
         
-        if self.MBE_expansion_order is None:        
+        if self.MBE_max_order is None:        
             return self._assemble_array(excitation_force_dict,
                                         added_mass_dict,
                                         radiation_damping_dict,
@@ -520,7 +546,7 @@ class InteractionSolver:
             return self.assemble_array_for_MBE(excitation_force_dict,
                                                 added_mass_dict,
                                                 radiation_damping_dict,
-                                                omegas, betas, dofs, num_bodies)
+                                                omegas, betas, dof_list, dofs)
         
 
     
@@ -594,7 +620,7 @@ class InteractionSolver:
         excitation_force_array, added_mass_array, radiation_damping_array = self.assemble_array(excitation_force_dict,
                                                                                                 added_mass_dict,
                                                                                                 radiation_damping_dict,
-                                                                                                omegas, betas, dofs, num_bodies)   
+                                                                                                omegas, betas, dof_list, dofs)   
         hydrodynamic_coefficients = self.assemble_Xarray(excitation_force_array,
                         added_mass_array,
                         radiation_damping_array,
@@ -682,7 +708,7 @@ class InteractionSolver:
             dof_list = globaldata.influenced_dofs
 
             # Generate list of interaction problems
-            interactionproblems = globaldata.global_data_to_problems(waveform=self.waveform, MBE_max_order=self.MBE_expansion_order)
+            interactionproblems = globaldata.global_data_to_problems(self)
 
             # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
             with self.tracker.monitor("solve all interaction problems"):

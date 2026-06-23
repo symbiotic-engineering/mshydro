@@ -420,9 +420,11 @@ class GlobalData:
                         
         return interactionproblems
     
-    def global_data_to_problems(self,
-                                waveform=_default_interaction_solver_settings["waveform"],
-                                MBE_max_order=_default_interaction_solver_settings["MBE_max_order"]):
+    def global_data_to_problems(self, interactionsolver):
+
+        
+        waveform=interactionsolver.waveform
+        MBE_max_order=interactionsolver.MBE_max_order
         
         if MBE_max_order is None:
             interactionproblems = self._global_data_to_problems(waveform=waveform)
@@ -433,28 +435,31 @@ class GlobalData:
 
             interactionproblems_for_all_orders = []
 
-            for MBE_order in range(MBE_max_order):
+            for MBE_order in range(1,MBE_max_order+1):
 
                 interactionproblems_for_MBE_order = []
 
                 # Generate list of global data for all groups of MBE_order bodies
-                list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order)                
+                list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order,interactionsolver)                
                 
                 for global_data in list_of_global_data:
-                    interactionproblems_for_MBE_order.append(*global_data._global_data_to_problems(waveform=waveform,num_bodies=num_bodies))
+                    interactionproblems_for_MBE_order.extend(global_data._global_data_to_problems(waveform=waveform,num_bodies=num_bodies))
                     
-                interactionproblems_for_all_orders.append(*interactionproblems_for_MBE_order)   
+                interactionproblems_for_all_orders.extend(interactionproblems_for_MBE_order)   
             
             interactionproblems = interactionproblems_for_all_orders
 
         return interactionproblems
     
 
-    def assemble_global_data_list_for_MBE(self, MBE_order):
+    def assemble_global_data_list_for_MBE(self, MBE_order, interactionsolver):
 
         list_of_global_data = []
 
-        list_of_isolated_body_indices = ManyBodyExpansion.generate_list_of_indices(MBE_order, self.num_bodies)
+        list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)
+
+        print(list_of_isolated_body_indices)
+
 
         ############## ADD FILTER HERE #####################
         # sift through list_of_isolated_body_indices to check 
@@ -465,15 +470,15 @@ class GlobalData:
 
 
         for isolated_body_indices in list_of_isolated_body_indices:
-            global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices)
+            global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices, interactionsolver)
             list_of_global_data.append(global_data)
 
         return list_of_global_data   
 
 
 
-    # method for generayting assemble_global_data_for_MBE(num_bodies, isolated_body_indices)
-    def assemble_global_data_for_MBE(self, MBE_order, isolated_body_indices):
+    # method for generating assemble_global_data_for_MBE(num_bodies, isolated_body_indices)
+    def assemble_global_data_for_MBE(self, MBE_order, isolated_body_indices, interactionsolver):
 
         # info for full array problem (quantities in self are for full array for this method)
         isolatedbody_list_old = self.isolatedbody_list
@@ -499,9 +504,9 @@ class GlobalData:
                             MBE_order=MBE_order,
                             MBE_body_indices=isolated_body_indices)
         
-        globaldata.assemble_all_global_data(waveform=self.waveform,
-                                        cut_off_distance=self.cut_off_distance,
-                                        percent_decay_before_cut_off=self.percent_decay_before_cut_off)
+        globaldata.assemble_all_global_data(waveform=interactionsolver.waveform,
+                                        cut_off_distance=interactionsolver.cut_off_distance,
+                                        percent_decay_before_cut_off=interactionsolver.percent_decay_before_cut_off)
 
 
         return globaldata
