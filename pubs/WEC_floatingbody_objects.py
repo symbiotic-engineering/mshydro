@@ -127,10 +127,15 @@ def RM5_floatingbody(mesh_size_factor = 0.3,
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)
         flap = geom.add_box(
             [-RM5_width/2, -RM5_thickness/2, 0], 
-            [RM5_width, RM5_thickness, RM5_height+1e-2]
+            [RM5_width, RM5_thickness, RM5_height]
             )
-        geom.translate(flap, [0, 0, -RM5_height+1e-3]) 
+        geom.translate(flap, [0, 0, -RM5_height+1e-2]) 
         mesh_RM5 = geom.generate_mesh()
+
+    # mesh_obj = cpt.meshes.predefined.rectangles.mesh_parallelepiped(
+    #     size=(RM5_width, RM5_thickness, RM5_height),
+    #     center=(0, 0, -RM5_height/2+1e-2),
+    #     faces_max_radius=mesh_size_factor)
 
     # lid
     mesh_obj = load_from_meshio(mesh_RM5, 'RM5')
