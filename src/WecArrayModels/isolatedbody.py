@@ -59,7 +59,7 @@ class IsolatedBody:
         self.orientation_angle = orientation_angle
         self.maximum_radial_distance = maximum_radial_distance
         self.name = name
-        
+
     def __repr__(self):
         return (f"IsolatedBody(\n"
                 f"  name={self.name},\n"
@@ -238,16 +238,17 @@ class IsolatedBody:
         # Compute matrices
         G_array = np.zeros((len(influenced_dofs), 2*M+1, len(omegas)),dtype=np.complex128)
         D_array = np.zeros((2*M+1, 2*M+1, len(omegas)),dtype=np.complex128)
+      
         for omega_index, omega in enumerate(omegas):
             G_mat, D_mat = isolatedbodysolver.compute_diffraction_characteristics(
                                                         F_ex_array[:,:,omega_index],
                                                         a_D_array[:,:,omega_index],
                                                         omega, betas, M)
             # print(f"G_mat {G_mat}")
-            # print(f"D_mat {D_mat}")
-            
+            # print(f"D_mat {D_mat}")            
             G_array[:,:,omega_index] = G_mat
             D_array[:,:,omega_index] = D_mat
+
 
         all_wavenumbers = [result.wavenumber for result in results]
         all_omegas = [result.omega for result in results]
@@ -523,6 +524,7 @@ class IsolatedBodySolver:
         elif len(betas)>1:
             G = MatrixOperations().linear_solve(A=a_P_mat.T,b=F_ex_mat.T,method="pseudo_inverse").T
             D = MatrixOperations().linear_solve(A=a_P_mat.T,b=a_D_mat.T,method="pseudo_inverse").T
+        
         return G, D
   
     def orient_isolatedbody_list(self, isolatedbody_list, X_vec, Y_vec, gamma_vec):
