@@ -1,4 +1,5 @@
 import numpy as np
+from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 
 # roughly from Sandia RM3 paper
 sea_state_1 = {"T_p":6.5,"H_s":1.75}
@@ -9,8 +10,129 @@ omega_0 = 0.1 # fundamental frequency [rad/s]
 N_omega = 20 # number of frequencies 
 omega_end = omega_0 + (N_omega * omega_0) # highest frequency [rad/s]
 omegas = np.arange(omega_0, omega_end,omega_0) # vector of frequencies [rad/s]
-
+betas = np.array([0.0]) # wave directions [rad]
 
 h = 100.0 # fluid depth [m]
 rho = 1000.0 # fluid density [kg/m^3]
 g = 9.81 # acceleration due to gravity [m/s^2]
+
+
+# From convergence studies
+# number of panels
+RM3_max_face_radius = None
+RM5_max_face_radius = None
+CorPower_max_face_radius = 0.24
+# number of N_theta=N_h
+RM3_N_th = None
+RM5_N_th = None
+CorPower_N_th = 143
+# number of incident wave directions
+RM3_N_beta = None
+RM5_N_beta = None
+CorPower_N_beta = 1
+# truncation order M
+RM3_M = None
+RM5_M = None
+CorPower_M = 4
+
+def get_convergence_params(WEC_type):
+    if WEC_type=='RM3':
+        WEC_floatingbody=RM3_floatingbody
+        mesh_size_factor=RM3_max_face_radius
+        N_th = RM3_N_th
+        N_beta = RM3_N_beta
+        M = RM3_M
+    elif WEC_type=='RM5':
+        WEC_floatingbody=RM5_floatingbody
+        mesh_size_factor = RM5_max_face_radius
+        N_th = RM5_N_th
+        N_beta = RM5_N_beta
+        M = RM5_M
+    elif WEC_type=='CorPower':
+        WEC_floatingbody=CorPower_floatingbody
+        mesh_size_factor=CorPower_max_face_radius
+        N_th = CorPower_N_th
+        N_beta = CorPower_N_beta
+        M = CorPower_M
+    return WEC_floatingbody, mesh_size_factor, N_th, N_beta, M
+
+
+
+# InteractionSolver settings
+IMS_max_order = 100
+IMS_conv_perc = 0.01 # the percent that the diffracted wave
+                     # coeffs must converge between orders of scattering [%]
+cut_off_perc = 0.1 # percent that velocity potential should decay before neglecting interactions between another WEC [%]
+MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
+
+# Standard methods
+NMS_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None}
+IMS_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'iterative',
+                'maximum_scattering_order':IMS_max_order,
+                'percent_convergence_between_iterations':IMS_conv_perc,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None}
+
+# Uncoupled approximation
+UA_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'iterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':IMS_conv_perc,
+                'cut_off_distance':1e-3,
+                'percent_decay_before_cut_off':None}
+
+# Point absorber approximation
+PA_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'iterative',
+                'maximum_scattering_order':1,
+                'percent_convergence_between_iterations':IMS_conv_perc,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None}
+
+# Plane wave methods
+NMSwPWA_settings = {'waveform':'plane',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None}
+
+# Cut-off methods
+NMSwCO_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':cut_off_perc}
+
+# Many body expansion methods
+NMSwMBE_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':MBE_max_order}
+
+NMSwMBEaCO_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':MBE_max_order}
+
+InteractionSolver_settings = {'UA':UA_settings,
+                              'NMS':NMS_settings,
+                              'IMS':IMS_settings,
+                              'PA':PA_settings,
+                              'NMSwPWA':NMSwPWA_settings,
+                              'NMSwCO':NMSwCO_settings,
+                              'NMSwMBE':NMSwMBE_settings,
+                              'NMSwMBEaCO':NMSwMBEaCO_settings}
