@@ -5,6 +5,7 @@ from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPowe
 sea_state_1 = {"T_p":6.5,"H_s":1.75}
 sea_state_2 = {"T_p":7.5,"H_s":1.75}
 sea_state_3 = {"T_p":8.5,"H_s":1.75}
+sea_states = [sea_state_1, sea_state_2, sea_state_3]
 
 omega_0 = 0.1 # fundamental frequency [rad/s] 
 N_omega = 20 # number of frequencies 
@@ -60,9 +61,9 @@ def get_convergence_params(WEC_type):
 
 # InteractionSolver settings
 IMS_max_order = 100
-IMS_conv_perc = 0.01 # the percent that the diffracted wave
+IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
-cut_off_perc = 0.1 # percent that velocity potential should decay before neglecting interactions between another WEC [%]
+cut_off_perc = 5.0 # percent that velocity potential should decay before neglecting interactions between another WEC [%]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 
 # Standard methods
@@ -71,21 +72,24 @@ NMS_settings = {'waveform':'cylindrical',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
-                'percent_decay_before_cut_off':None}
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':None}
 IMS_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'iterative',
                 'maximum_scattering_order':IMS_max_order,
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':None,
-                'percent_decay_before_cut_off':None}
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':None}
 
 # Uncoupled approximation
 UA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'iterative',
-                'maximum_scattering_order':None,
+                'maximum_scattering_order':1,
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':1e-3,
-                'percent_decay_before_cut_off':None}
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':None}
 
 # Point absorber approximation
 PA_settings = {'waveform':'cylindrical',
@@ -93,7 +97,8 @@ PA_settings = {'waveform':'cylindrical',
                 'maximum_scattering_order':1,
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':None,
-                'percent_decay_before_cut_off':None}
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':None}
 
 # Plane wave methods
 NMSwPWA_settings = {'waveform':'plane',
@@ -101,7 +106,8 @@ NMSwPWA_settings = {'waveform':'plane',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
-                'percent_decay_before_cut_off':None}
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':None}
 
 # Cut-off methods
 NMSwCO_settings = {'waveform':'cylindrical',
@@ -109,7 +115,8 @@ NMSwCO_settings = {'waveform':'cylindrical',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
-                'percent_decay_before_cut_off':cut_off_perc}
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':None}
 
 # Many body expansion methods
 NMSwMBE_settings = {'waveform':'cylindrical',

@@ -64,6 +64,9 @@ def generate_spectrum(spectrum_fun,
         ax.set_ylim([0, 1.1*np.max(S_vec_fine)])
         ax.legend(fontsize=10, frameon=False, loc="best")
         ax.set_title(title_string,fontsize=12)
+        fig.savefig(save_folder + "\Bretschneider_Spectrum.pdf", format='pdf', dpi=300, bbox_inches='tight')
+
+
     return omegas, S_vec
 
 def generate_wave_amplitudes(S_vec,omegas):
@@ -175,7 +178,7 @@ def compute_power(hydrodynamic_solver,
                                            B_array,
                                            f_hat_ex_array)
 
-    return P_bar_mat, p_bar_total, hydrodynamic_coefficients   
+    return P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver  
 
 
 
@@ -196,7 +199,7 @@ def generate_grid(sep_dis, N_WECs, N_rows, floatingbody_list=None, show_plot=Fal
                 vert_mat = floatingbody.mesh.vertices
                 radial_dis_list = []
                 for i in range(len(vert_mat[:,0])):
-                    vec = vert_mat[i,:]
+                    vec = vert_mat[i,1:2]
                     radial_dis_list.append(np.linalg.norm(vec))
                 rad_list.append(np.max(radial_dis_list))
         else:
@@ -293,7 +296,7 @@ def excitation_force_units(inf_dof):
     return units_string
 
 
-def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, start_ind=0):
+def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=False, start_ind=0):
 
     dof_list = list(list_of_data[0].influenced_dof.values)
     omegas = list_of_data[0].omega.values
@@ -348,7 +351,6 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, start_ind=0):
                 handles.append(h)
                 labels.append(l)
     fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    fig.savefig(save_folder + "\Added_Mass.pdf", format='pdf', dpi=300, bbox_inches='tight')
 
 
     # Radiation damping figure
@@ -383,8 +385,7 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, start_ind=0):
                 handles.append(h)
                 labels.append(l)
     fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    fig.savefig(save_folder + "\Radiation_Damping.pdf", format='pdf', dpi=300, bbox_inches='tight')
-
+    
 
     # Excitation force figures
     fig_re, ax_re = plt.subplots(Q, N_beta, figsize=(2.5*N_beta,2.5*Q), sharex=True, sharey=True)
@@ -439,5 +440,283 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, start_ind=0):
                 labels.append(l)
     fig_re.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
     fig_im.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    fig_re.savefig(save_folder + "\Real_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
-    fig_im.savefig(save_folder + "\Imag_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
+    if save_plots:
+        fig_re.savefig(save_folder + "\Real_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_im.savefig(save_folder + "\Imag_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig.savefig(save_folder + "\Added_Mass.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig.savefig(save_folder + "\Radiation_Damping.pdf", format='pdf', dpi=300, bbox_inches='tight')
+
+
+def compute_NRMSE(y_true, y_pred, normalization='range'):
+
+    y_t = np.asarray(y_true).ravel()
+    y_p = np.asarray(y_pred).ravel()
+    
+    rmse = np.sqrt(np.mean((y_t - y_p) ** 2))
+    
+    # Determine Normalization Factor 
+    if normalization == 'range':
+        denom = y_t.max() - y_t.min()
+    elif normalization == 'std':
+        denom = np.std(y_t)
+    elif normalization == 'mean':
+        denom = np.abs(np.mean(y_t))
+        
+    return rmse / denom
+
+def compute_error(y_true, y_pred, method='NRMSE'):
+    if method=="NRMSE":
+        return compute_NRMSE(y_true, y_pred)
+
+
+def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):
+
+    gt_index = list_of_methods.index(ground_truth_method)
+    A_data_gt = list_of_data[gt_index].added_mass.values.flatten()
+    B_data_gt = list_of_data[gt_index].radiation_damping.values.flatten()
+    F_ex_data_gt = list_of_data[gt_index].excitation_force.values.flatten()
+    F_ex_real_data_gt = np.real(F_ex_data_gt)
+    F_ex_imag_data_gt = np.imag(F_ex_data_gt)
+
+
+    hydrodynamic_coefficient_errors = {}
+
+    for m, method in enumerate(list_of_methods):
+        if method!=ground_truth_method:
+
+            A_data = list_of_data[m].added_mass.values.flatten()
+            B_data = list_of_data[m].radiation_damping.values.flatten()
+            F_ex_data = list_of_data[m].excitation_force.values.flatten()
+            F_ex_real_data = np.real(F_ex_data)
+            F_ex_imag_data = np.imag(F_ex_data)
+
+            A_error = compute_error(A_data_gt, A_data)
+            B_error = compute_error(B_data_gt, B_data)
+            F_ex_real_error = compute_error(F_ex_real_data_gt, F_ex_real_data)
+            F_ex_imag_error = compute_error(F_ex_imag_data_gt, F_ex_imag_data)
+
+            error_dict = {"added_mass":A_error,
+                        "radiation_damping":B_error,
+                        "real_excitation_force":F_ex_real_error,
+                        "imag_excitation_force":F_ex_imag_error}
+            
+            hydrodynamic_coefficient_errors[method]=error_dict
+
+    return hydrodynamic_coefficient_errors
+
+
+def plot_hydrodynamic_coefficients_error(list_of_methods,
+                                         ground_truth_method,
+                                         hydrodynamic_coefficient_errors,
+                                         save_fig=False):
+    value_labels = ['Added Mass',
+                    'Radiationa Damping',
+                    'Excitation Force (real)',
+                    'Excitation Force (imag)']
+    num_values = len(value_labels)
+    num_methods = len(hydrodynamic_coefficient_errors)
+
+    x = np.arange(num_values)  # Base x-locations for the 4 values: [0, 1, 2, 3]
+    total_group_width = 0.8    # Total width allocated for all bars at one x-location
+    bar_width = total_group_width / num_methods
+
+    fig, ax = plt.subplots(figsize=(2.5*num_methods,5))
+    m = 0
+    max_val = 0
+    for index, method in enumerate(list_of_methods):
+        if ground_truth_method!=method:
+            # Calculate starting offset for each method's series
+            offset = (m - num_methods / 2) * bar_width + bar_width / 2
+            max_val = np.max(np.append(np.array(list(hydrodynamic_coefficient_errors[method].values())),max_val))
+            rects = ax.bar(
+                x + offset, 
+                hydrodynamic_coefficient_errors[method].values(), 
+                width=bar_width, 
+                label=method,
+                edgecolor='black',
+                facecolor=color_list[index],
+                linewidth=0.5
+            )
+            m += 1
+            ax.bar_label(rects, fmt='%.2f', padding=3, fontsize=10, rotation=0)
+
+
+    ax.set_ylabel('Normalized RMSE (NRMSE)', fontsize=16)
+
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(value_labels, fontsize=16)
+
+    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.set_ylim(0, max_val*1.15)
+
+    plt.tight_layout()
+    handles, labels = [], []
+    axis=ax
+    for h, l in zip(*axis.get_legend_handles_labels()):
+        if l not in labels:  # Avoid duplicate entries
+            handles.append(h)
+            labels.append(l)
+    fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
+    if save_fig:
+            fig.savefig(save_folder + "\Hydrodynamic_Coefficient_Errors.pdf", format='pdf', dpi=300, bbox_inches='tight')
+            
+
+
+
+def compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method):
+    power_errors = {}
+
+    gt_index = list_of_methods.index(ground_truth_method)
+    gt_p_bar_total = list_of_p_bar_total[gt_index]    
+
+    for m, method in enumerate(list_of_methods):
+        if method!=ground_truth_method:
+            approx_p_bar_total = list_of_p_bar_total[m]
+            error = 100*np.abs(gt_p_bar_total-approx_p_bar_total)/gt_p_bar_total
+            power_errors[method]=error
+    return power_errors
+
+def WEC_array_calculations(WEC_type,
+                           sep_dis_diameters,
+                           N_rows,
+                           sea_state_index,
+                           list_of_methods,
+                           ground_truth_method,
+                           show_WEC_mesh=False,
+                           show_array_layout=False,
+                           show_hydrodynamic_coefficients=False,
+                           show_hydrodynamic_coefficients_error=False):
+
+    # Fixed parameters
+    omegas = params.omegas # wave frequencies [rad/s]
+    betas = params.betas # wave directions [rad]
+    water_depth = params.h # sea depth [m]
+    rho = params.rho # fluid density [kg/m^3]
+    g = params.g # acceleration due to gravity [m/s^2]
+
+    # set params that depend on WEC type
+    WEC_floatingbody, mesh_size_factor, N_th, N_beta, M = params.get_convergence_params(WEC_type)
+
+    # set H_s and T_p
+    sea_state_parameters = params.sea_states[sea_state_index]
+
+    # Generate FloatingBody object
+    floatingbody = WEC_floatingbody(mesh_size_factor=mesh_size_factor, rho=rho, g=g)
+    if show_WEC_mesh:
+        floatingbody.show_matplotlib()
+
+    # Set seperation distance in meters
+    vert_mat = floatingbody.mesh.vertices
+    radial_dis_list = []
+    for i in range(len(vert_mat[:,0])):
+        vec = vert_mat[i,1:2]
+        radial_dis_list.append(np.linalg.norm(vec))
+    WEC_radius = np.max(radial_dis_list)
+    WEC_diameter = 2*WEC_radius
+    sep_dis = sep_dis_diameters * WEC_diameter # [m]
+
+    # Generate array layout
+    N_WECs = int(N_rows**2)
+    floatingbody_list = []
+    for i in range(N_WECs):
+        floatingbody_list.append(floatingbody.copy(name=f"floatingbody{i}"))
+
+    X_vec, Y_vec = generate_grid(sep_dis,
+                                        N_WECs,
+                                        N_rows,
+                                        floatingbody_list=floatingbody_list,
+                                        show_plot=show_array_layout)
+    gamma_vec = np.zeros_like(X_vec)
+
+    # MS settings
+    truncation_order = M
+    N_beta = N_beta
+    N_theta = N_th
+    N_h = N_th
+
+    # Lists of data, where each element is associated with a method
+    list_of_hydrodynamic_coefficients = []
+    list_of_P_bar_mat = []
+    list_of_p_bar_total = []
+    list_of_solvers =[]
+
+    for method in list_of_methods:
+        # print(f"method:{method}")
+        MS_params = params.InteractionSolver_settings[method]
+
+        waveform=MS_params['waveform']
+        multiple_scattering_method=MS_params['multiple_scattering_method']
+        maximum_scattering_order=MS_params['maximum_scattering_order']
+        percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
+        cut_off_distance=MS_params['cut_off_distance']
+        percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
+        MBE_max_order=MS_params['MBE_max_order']
+
+        # Solver
+        hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
+                                    multiple_scattering_method=multiple_scattering_method,
+                                    maximum_scattering_order=maximum_scattering_order,
+                                    percent_convergence_between_iterations=percent_convergence_between_iterations,
+                                    cut_off_distance=cut_off_distance,
+                                    percent_decay_before_cut_off=percent_decay_before_cut_off,
+                                    truncation_order=truncation_order,
+                                    MBE_max_order=MBE_max_order,
+                                    N_beta=N_beta,
+                                    N_theta=N_theta,
+                                    N_h=N_h,
+                                    use_saved_isolatedbodies=True,
+                                    save_isolatedbodies=False,
+                                    z_axisymmetry=False,
+                                    n_jobs=1,
+                                    n_threads=None)
+        
+        # Compute power production
+        P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver = compute_power(hydrodynamic_solver,
+                        X_vec,
+                        Y_vec,
+                        gamma_vec,
+                        floatingbody_list,
+                        sea_state_parameters,
+                        omega_0=params.omega_0,
+                        N_omega=params.N_omega,
+                        betas=params.betas,
+                        g=params.g,
+                        h=params.h,
+                        rho=params.rho)
+
+        list_of_P_bar_mat.append(P_bar_mat)
+        list_of_p_bar_total.append(p_bar_total)
+        list_of_hydrodynamic_coefficients.append(hydrodynamic_coefficients)
+        list_of_solvers.append(hydrodynamic_solver)
+
+    if show_hydrodynamic_coefficients:
+        plot_hydrodynamic_coefficients(list_of_methods,
+                                    list_of_hydrodynamic_coefficients)
+
+    list_of_data = list_of_hydrodynamic_coefficients
+    hydrodynamic_coefficient_errors = compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method)
+
+    if show_hydrodynamic_coefficients_error:
+        plot_hydrodynamic_coefficients_error(list_of_methods,
+                                        ground_truth_method,
+                                        hydrodynamic_coefficient_errors,
+                                        save_fig=False)
+
+    power_errors = compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
+ 
+    
+    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis
+
+
+
+
+
+# def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):
+
+
+
+# def compute_power_error(list_of_methods, list_of_data)
+# def plot_power(list_of_methods, list_of_data) # (for farm)
+# def plot_power_error(list_of_methods, list_of_data) # (for farm)
+# def plot_hydrodynamic_coefficient_error(list_of_methods, list_of_data)
