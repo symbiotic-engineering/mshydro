@@ -420,8 +420,8 @@ class GlobalData:
                         
         return interactionproblems
     
-    def global_data_to_problems(self, interactionsolver):
-
+    def global_data_to_problems(self,
+                                interactionsolver):
         
         waveform=interactionsolver.waveform
         MBE_max_order=interactionsolver.MBE_max_order
@@ -440,7 +440,8 @@ class GlobalData:
                 interactionproblems_for_MBE_order = []
 
                 # Generate list of global data for all groups of MBE_order bodies
-                list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order,interactionsolver)                
+                list_of_global_data = self.assemble_global_data_list_for_MBE(MBE_order,
+                                                                             interactionsolver)
                 
                 for global_data in list_of_global_data:
                     interactionproblems_for_MBE_order.extend(global_data._global_data_to_problems(waveform=waveform,num_bodies=num_bodies))
@@ -452,13 +453,14 @@ class GlobalData:
         return interactionproblems
     
 
-    def assemble_global_data_list_for_MBE(self, MBE_order, interactionsolver):
-
+    def assemble_global_data_list_for_MBE(self,
+                                          MBE_order,
+                                          interactionsolver):
         list_of_global_data = []
 
         list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)
 
-        print(list_of_isolated_body_indices)
+        print(f"list_of_isolated_body_indices: {(list_of_isolated_body_indices)}")
 
 
         ############## ADD FILTER HERE #####################
@@ -467,9 +469,49 @@ class GlobalData:
         # greater, remove index competely. Will have to 
         # coordinate with what I do for assemble_hydrdyanic_coefficnts
         #  (going from results to actual coeffs)
+        cut_off = interactionsolver.cut_off_distance
+        percent_decay = interactionsolver.percent_decay_before_cut_off
 
+        if cut_off or percent_decay is not None:
 
-        for isolated_body_indices in list_of_isolated_body_indices:
+            X = self.X_locations
+            Y = self.Y_locations
+            k_0_vec = self.wavenumbers
+            k_0 = np.max(k_0_vec) 
+            r_0_list = []
+            for isolatedbody in self.isolatedbody_list:
+                r_0_list.append(isolatedbody.maximum_radial_distance)
+
+            list_of_filtered_isolated_body_indices = []
+
+            for isolated_body_indices in list_of_isolated_body_indices:
+                if len(isolated_body_indices)>1:
+                    # print(f"indices: {isolated_body_indices}")
+                    L_list_for_i = []
+                    ind_keep = []
+                    for ind_i in isolated_body_indices:
+                        cut_off_from_perc = 2/(np.pi*k_0 * (percent_decay * BesselFunctions.H2eEnvelope(r_0_list[ind_i]*k_0)/100)**2)
+                        print(f"cut_off:{cut_off_from_perc}")
+                        if cut_off is None:
+                            cut_off = cut_off_from_perc
+                        for ind_j in isolated_body_indices:
+                            # distances from WEC i
+                            if ind_i!=ind_j:
+                                L_list_for_i.append(np.sqrt((X[ind_i]-X[ind_j])**2+(Y[ind_i]-Y[ind_j])**2))
+                        print(f"LHS: {np.min(np.array(L_list_for_i))}")
+                        print(f"RHS: {np.max(np.array([cut_off, cut_off_from_perc]))}")
+
+                        if np.min(np.array(L_list_for_i))>np.max(np.array([cut_off, cut_off_from_perc])):
+                            ind_keep.append(ind_i)
+                    if len(ind_keep)!=0:
+                        list_of_filtered_isolated_body_indices.append(tuple(ind_keep))
+                        # print(f"new indices: {tuple(ind_keep)}")
+                else:
+                    list_of_filtered_isolated_body_indices.append(isolated_body_indices)
+        else:
+            list_of_filtered_isolated_body_indices = list_of_isolated_body_indices
+        print(f"Filtered indices: {len(list_of_filtered_isolated_body_indices)}")
+        for isolated_body_indices in list_of_filtered_isolated_body_indices:
             global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices, interactionsolver)
             list_of_global_data.append(global_data)
 

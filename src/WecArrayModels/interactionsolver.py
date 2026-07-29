@@ -442,7 +442,9 @@ class InteractionSolver:
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
         excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
-        list_of_indices = ManyBodyExpansion().generate_combinations_of_indices(indices, MBE_order) # all of same order
+        list_of_indices = [keyi[4] for keyi in list(excitation_force_dict.keys())]
+
+        # list_of_indices = ManyBodyExpansion().generate_combinations_of_indices(indices, MBE_order) # all of same order
 
         print(f"list_of_indices inside compute_total_psi: {list_of_indices}")
 
@@ -717,6 +719,7 @@ class InteractionSolver:
 
                 # Generate list of interaction problems
                 interactionproblems = globaldata.global_data_to_problems(self)
+                                                          
 
             # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
             with self.tracker.monitor("solve all interaction problems"):

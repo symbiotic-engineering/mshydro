@@ -64,6 +64,7 @@ IMS_max_order = int(1e4)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = 20.0 # percent that velocity potential should decay before neglecting interactions between another WEC [%]
+cut_off_distance = 350 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 
 # Standard methods
@@ -114,7 +115,7 @@ NMSwCO_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
-                'cut_off_distance':None,
+                'cut_off_distance':cut_off_distance,
                 'percent_decay_before_cut_off':cut_off_perc,
                 'MBE_max_order':None}
 
@@ -131,7 +132,7 @@ NMSwMBEaCO_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
-                'cut_off_distance':None,
+                'cut_off_distance':cut_off_distance,
                 'percent_decay_before_cut_off':cut_off_perc,
                 'MBE_max_order':MBE_max_order}
 
