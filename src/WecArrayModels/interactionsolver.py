@@ -144,9 +144,17 @@ class InteractionSolver:
                                                       save_input_and_output=self.matrix_product_save_input_and_output)    
                 a_D_eff_all_orders[:,s] = D_times_T @ a_D_eff_all_orders[:,s-1] 
                 a_D_eff += a_D_eff_all_orders[:,s]
+
+                num=np.linalg.norm(a_D_eff_all_orders[:,s])
+                den=np.linalg.norm(a_D_eff)
                 c = 100 * np.linalg.norm(a_D_eff_all_orders[:,s])/np.linalg.norm(a_D_eff)
+                print(f"num {num}")
+                print(f"den {den}")
+                print(f"c {c}")
+                print(f"s {s}")
                 if c < perc_conv:
                     break
+                
 
         return a_D_eff, s
     
@@ -704,11 +712,11 @@ class InteractionSolver:
                 globaldata.assemble_all_global_data(waveform=self.waveform,
                                         cut_off_distance=self.cut_off_distance,
                                         percent_decay_before_cut_off=self.percent_decay_before_cut_off)
-            # Get list of DOFs 
-            dof_list = globaldata.influenced_dofs
+                # Get list of DOFs 
+                dof_list = globaldata.influenced_dofs
 
-            # Generate list of interaction problems
-            interactionproblems = globaldata.global_data_to_problems(self)
+                # Generate list of interaction problems
+                interactionproblems = globaldata.global_data_to_problems(self)
 
             # Solve all interaction problems sequentially (if n_jobs==1) or in parallel for different omega (if n_jobs!=1)
             with self.tracker.monitor("solve all interaction problems"):
@@ -724,7 +732,6 @@ class InteractionSolver:
                                                                                     water_depth=water_depth,
                                                                                     rho=rho,
                                                                                     g=g)      
-
 
         return hydrodynamic_coefficients, globaldata, results      
 

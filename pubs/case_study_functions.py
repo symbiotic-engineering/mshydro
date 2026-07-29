@@ -178,7 +178,7 @@ def compute_power(hydrodynamic_solver,
                                            B_array,
                                            f_hat_ex_array)
 
-    return P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver  
+    return P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver, results  
 
 
 
@@ -447,7 +447,7 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
         fig.savefig(save_folder + "\Radiation_Damping.pdf", format='pdf', dpi=300, bbox_inches='tight')
 
 
-def compute_NRMSE(y_true, y_pred, normalization='range'):
+def compute_NRMSE(y_true, y_pred, normalization='mean'):
 
     y_t = np.asarray(y_true).ravel()
     y_p = np.asarray(y_pred).ravel()
@@ -640,6 +640,7 @@ def WEC_array_calculations(WEC_type,
     list_of_P_bar_mat = []
     list_of_p_bar_total = []
     list_of_solvers =[]
+    list_of_results = []
 
     for method in list_of_methods:
         # print(f"method:{method}")
@@ -672,7 +673,7 @@ def WEC_array_calculations(WEC_type,
                                     n_threads=None)
         
         # Compute power production
-        P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver = compute_power(hydrodynamic_solver,
+        P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver, results = compute_power(hydrodynamic_solver,
                         X_vec,
                         Y_vec,
                         gamma_vec,
@@ -689,6 +690,7 @@ def WEC_array_calculations(WEC_type,
         list_of_p_bar_total.append(p_bar_total)
         list_of_hydrodynamic_coefficients.append(hydrodynamic_coefficients)
         list_of_solvers.append(hydrodynamic_solver)
+        list_of_results.append(results)
 
     if show_hydrodynamic_coefficients:
         plot_hydrodynamic_coefficients(list_of_methods,
@@ -706,7 +708,7 @@ def WEC_array_calculations(WEC_type,
     power_errors = compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
  
     
-    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis
+    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis, list_of_results
 
 
 
