@@ -43,9 +43,11 @@ class PlaneWaveApproximation:
     @staticmethod
     def get_E_global(N, M, alpha_ij_mat):
         E_global_mat = np.zeros((N*(2*M+1),N*(N-1)), dtype=np.complex128)
+        E_global_mat_mask = np.zeros_like(E_global_mat, dtype=bool)
         for i in range(N):
             E_global_mat[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)] = PlaneWaveApproximation.E_i(i, N, M, alpha_ij_mat)
-        return E_global_mat
+            E_global_mat_mask[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)] = np.ones_like(E_global_mat[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)], dtype=bool)
+        return E_global_mat, E_global_mat_mask
     
     @staticmethod
     def h_ki(k_0, M, L_ki, alpha_ki):
@@ -70,6 +72,8 @@ class PlaneWaveApproximation:
         N = len(X)
         N_omega = len(k_0_vec)
         R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1),N_omega), dtype=np.complex128)
+        R_k_times_D_k_P_mat_mask = np.zeros_like(R_k_times_D_k_P_mat, dtype=bool)
+
         for ii in range(len(k_0_vec)):
             i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case
             L_ij_mat, alpha_ij_mat = PlaneWaveApproximation.get_L_ij_and_alpha_ij(X, Y, N)
@@ -94,6 +98,7 @@ class PlaneWaveApproximation:
                         d_ki_vec = np.zeros(2*M+1) 
 
                     R_k_times_D_k_P_mat[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1),ii] = d_ki_vec
+                    R_k_times_D_k_P_mat_mask[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1),ii] = np.ones_like(d_ki_vec,dtype=bool)
                     i_ex_k += 1
 
-        return R_k_times_D_k_P_mat
+        return R_k_times_D_k_P_mat, R_k_times_D_k_P_mat_mask

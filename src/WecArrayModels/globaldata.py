@@ -35,9 +35,13 @@ class GlobalData:
                  orientation_angles=None,
                  G_global=None,
                  D_global=None,
+                 D_global_mask=None,
                  D_P_global=None,
+                 D_P_global_mask=None,
                  T_global=None,
+                 T_global_mask=None,
                  E_global=None,
+                 E_global_mask=None,
                  a_A_I_global=None,
                  a_A_R_global=None,
                  A_global=None,
@@ -58,9 +62,13 @@ class GlobalData:
         self.orientation_angles = orientation_angles
         self.G_global = G_global
         self.D_global = D_global
+        self.D_global_mask = D_global_mask
         self.D_P_global = D_P_global
+        self.D_P_global_mask = D_P_global_mask
         self.T_global = T_global
+        self.T_global_mask = T_global_mask
         self.E_global = E_global
+        self.E_global_mask = E_global_mask
         self.a_A_I_global = a_A_I_global
         self.a_A_R_global = a_A_R_global
         self.A_global = A_global
@@ -95,26 +103,6 @@ class GlobalData:
             dof_count += N_inf_dofs_list[i]
         
         self.G_global = G_global
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
         
     
     # Coordinate transformation matrix for general cylindrical wave form
@@ -142,6 +130,7 @@ class GlobalData:
 
         size = N_bodies * (2*M+1)
         T_global = np.zeros((size, size, N_omega), dtype=np.complex128)
+        T_global_mask = np.zeros_like(T_global, dtype=bool)
         m_vals = np.arange(-M, M+1)
         
         m_mat = m_vals[:, None, None]     # (2M+1, 1, 1)
@@ -171,13 +160,18 @@ class GlobalData:
                                     * np.exp(1j * diff_mat * alpha_ij)
                         else: # ignore interaction
                             T_ij = np.zeros_like(diff_mat)                
-                        
+
                         # Assign transposed block
                         T_global[(2*M+1)*i:(2*M+1)*(i+1),
                                 (2*M+1)*j:(2*M+1)*(j+1),
-                                :] = T_ij.transpose(1, 0, 2)
+                                k] = T_ij.transpose(1, 0, 2).squeeze()
 
+                        # Track dense blocks
+                        T_global_mask[(2*M+1)*i:(2*M+1)*(i+1),
+                                (2*M+1)*j:(2*M+1)*(j+1),
+                                k] = np.ones_like(T_ij.transpose(1, 0, 2).squeeze(), dtype=bool)
         self.T_global = T_global
+        self.T_global_mask = T_global_mask
 
 
     # Effective coordinate transformation matrix for plane wave form
@@ -188,9 +182,10 @@ class GlobalData:
         X = self.X_locations
         Y = self.Y_locations 
         L_ij_mat, alpha_ij_mat = PlaneWaveApproximation.get_L_ij_and_alpha_ij(X, Y, N_bodies)
-        E_global = PlaneWaveApproximation.get_E_global(N_bodies, M, alpha_ij_mat)
+        E_global, E_global_mask = PlaneWaveApproximation.get_E_global(N_bodies, M, alpha_ij_mat)
 
         self.E_global = E_global # independnet of frequency, so only has 2 dims
+        self.E_global_mask = E_global_mask
     
 
         
@@ -203,10 +198,13 @@ class GlobalData:
         N_omega = len(self.isolatedbody_list[0].wave_frequencies)
 
         D_global = np.zeros((D_width,D_width,N_omega),dtype=np.complex128)
+        D_global_mask = np.zeros_like(D_global, dtype=bool)
         for i, isolatedbody in enumerate(self.isolatedbody_list):
             D_global[i*(2*M+1):(i+1)*(2*M+1),i*(2*M+1):(i+1)*(2*M+1),:] = isolatedbody.diffraction_transfer_matrix
+            D_global_mask[i*(2*M+1):(i+1)*(2*M+1),i*(2*M+1):(i+1)*(2*M+1),:] = np.ones_like(isolatedbody.diffraction_transfer_matrix, dtype=bool)
 
         self.D_global = D_global
+        self.D_global_mask = D_global_mask
     
     # Effective diffraction transfer matrix for plane wave form
     def assemble_global_D_P_matrix(self,
@@ -227,19 +225,23 @@ class GlobalData:
             self.assemble_global_D_matrix()
             D_global = self.D_global
 
-        D_P_global_mat = np.zeros((N*(N-1),N*(2*M+1),N_omega), dtype=np.complex128)
-        for k in range(N): # Note, cut-off diatnace is implenented in the function below
-            D_P_global_mat[k*(N-1):(k+1)*(N-1),:,:] = PlaneWaveApproximation.R_k_times_D_k_P(k,
-                                                                                             k_0_vec,
-                                                                                             M,
-                                                                                             X,
-                                                                                             Y,
-                                                                                             D_global,
-                                                                                             r_0_list, 
-                                                                                             cut_off_distance=cut_off_distance,
-                                                                                             percent_decay_before_cut_off=percent_decay_before_cut_off)
+        D_P_global = np.zeros((N*(N-1),N*(2*M+1),N_omega), dtype=np.complex128)
+        D_P_global_mask = np.zeros_like(D_P_global, dtype=bool)
+        for k in range(N): # Note, cut-off distanace is implenented in the function below
+            R_k_times_D_k_P_mat, R_k_times_D_k_P_mat_mask = PlaneWaveApproximation.R_k_times_D_k_P(k,
+                                                                                        k_0_vec,
+                                                                                        M,
+                                                                                        X,
+                                                                                        Y,
+                                                                                        D_global,
+                                                                                        r_0_list, 
+                                                                                        cut_off_distance=cut_off_distance,
+                                                                                        percent_decay_before_cut_off=percent_decay_before_cut_off)
+            D_P_global[k*(N-1):(k+1)*(N-1),:,:] = R_k_times_D_k_P_mat
+            D_P_global_mask[k*(N-1):(k+1)*(N-1),:,:] = R_k_times_D_k_P_mat_mask
         
-        self.D_P_global = D_P_global_mat
+        self.D_P_global = D_P_global
+        self.D_P_global_mask = D_P_global_mask
         
     
     def assemble_global_ambient_radiated_wave_coefficients(self, global_T_matrix):
@@ -458,60 +460,9 @@ class GlobalData:
                                           interactionsolver):
         list_of_global_data = []
 
-        list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)
+        list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)        
 
-        print(f"list_of_isolated_body_indices: {(list_of_isolated_body_indices)}")
-
-
-        ############## ADD FILTER HERE #####################
-        # sift through list_of_isolated_body_indices to check 
-        # separation distance is less than cutoff. If its
-        # greater, remove index competely. Will have to 
-        # coordinate with what I do for assemble_hydrdyanic_coefficnts
-        #  (going from results to actual coeffs)
-        cut_off = interactionsolver.cut_off_distance
-        percent_decay = interactionsolver.percent_decay_before_cut_off
-
-        if cut_off or percent_decay is not None:
-
-            X = self.X_locations
-            Y = self.Y_locations
-            k_0_vec = self.wavenumbers
-            k_0 = np.max(k_0_vec) 
-            r_0_list = []
-            for isolatedbody in self.isolatedbody_list:
-                r_0_list.append(isolatedbody.maximum_radial_distance)
-
-            list_of_filtered_isolated_body_indices = []
-
-            for isolated_body_indices in list_of_isolated_body_indices:
-                if len(isolated_body_indices)>1:
-                    # print(f"indices: {isolated_body_indices}")
-                    L_list_for_i = []
-                    ind_keep = []
-                    for ind_i in isolated_body_indices:
-                        cut_off_from_perc = 2/(np.pi*k_0 * (percent_decay * BesselFunctions.H2eEnvelope(r_0_list[ind_i]*k_0)/100)**2)
-                        print(f"cut_off:{cut_off_from_perc}")
-                        if cut_off is None:
-                            cut_off = cut_off_from_perc
-                        for ind_j in isolated_body_indices:
-                            # distances from WEC i
-                            if ind_i!=ind_j:
-                                L_list_for_i.append(np.sqrt((X[ind_i]-X[ind_j])**2+(Y[ind_i]-Y[ind_j])**2))
-                        print(f"LHS: {np.min(np.array(L_list_for_i))}")
-                        print(f"RHS: {np.max(np.array([cut_off, cut_off_from_perc]))}")
-
-                        if np.min(np.array(L_list_for_i))>np.max(np.array([cut_off, cut_off_from_perc])):
-                            ind_keep.append(ind_i)
-                    if len(ind_keep)!=0:
-                        list_of_filtered_isolated_body_indices.append(tuple(ind_keep))
-                        # print(f"new indices: {tuple(ind_keep)}")
-                else:
-                    list_of_filtered_isolated_body_indices.append(isolated_body_indices)
-        else:
-            list_of_filtered_isolated_body_indices = list_of_isolated_body_indices
-        print(f"Filtered indices: {len(list_of_filtered_isolated_body_indices)}")
-        for isolated_body_indices in list_of_filtered_isolated_body_indices:
+        for isolated_body_indices in list_of_isolated_body_indices:
             global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices, interactionsolver)
             list_of_global_data.append(global_data)
 

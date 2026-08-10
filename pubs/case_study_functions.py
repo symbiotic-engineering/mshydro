@@ -643,34 +643,38 @@ def WEC_array_calculations(WEC_type,
     list_of_results = []
 
     for method in list_of_methods:
-        # print(f"method:{method}")
-        MS_params = params.InteractionSolver_settings[method]
 
-        waveform=MS_params['waveform']
-        multiple_scattering_method=MS_params['multiple_scattering_method']
-        maximum_scattering_order=MS_params['maximum_scattering_order']
-        percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
-        cut_off_distance=MS_params['cut_off_distance']
-        percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
-        MBE_max_order=MS_params['MBE_max_order']
+        if method is "BEM":
+            # Use Capytaine
+            hydrodynamic_solver = wam.CapytaineSolver()
+        else:
+            # Use multiple scattering
+            MS_params = params.InteractionSolver_settings[method]
 
-        # Solver
-        hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
-                                    multiple_scattering_method=multiple_scattering_method,
-                                    maximum_scattering_order=maximum_scattering_order,
-                                    percent_convergence_between_iterations=percent_convergence_between_iterations,
-                                    cut_off_distance=cut_off_distance,
-                                    percent_decay_before_cut_off=percent_decay_before_cut_off,
-                                    truncation_order=truncation_order,
-                                    MBE_max_order=MBE_max_order,
-                                    N_beta=N_beta,
-                                    N_theta=N_theta,
-                                    N_h=N_h,
-                                    use_saved_isolatedbodies=True,
-                                    save_isolatedbodies=False,
-                                    z_axisymmetry=False,
-                                    n_jobs=1,
-                                    n_threads=None)
+            waveform=MS_params['waveform']
+            multiple_scattering_method=MS_params['multiple_scattering_method']
+            maximum_scattering_order=MS_params['maximum_scattering_order']
+            percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
+            cut_off_distance=MS_params['cut_off_distance']
+            percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
+            MBE_max_order=MS_params['MBE_max_order']
+
+            hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
+                                        multiple_scattering_method=multiple_scattering_method,
+                                        maximum_scattering_order=maximum_scattering_order,
+                                        percent_convergence_between_iterations=percent_convergence_between_iterations,
+                                        cut_off_distance=cut_off_distance,
+                                        percent_decay_before_cut_off=percent_decay_before_cut_off,
+                                        truncation_order=truncation_order,
+                                        MBE_max_order=MBE_max_order,
+                                        N_beta=N_beta,
+                                        N_theta=N_theta,
+                                        N_h=N_h,
+                                        use_saved_isolatedbodies=True,
+                                        save_isolatedbodies=False,
+                                        z_axisymmetry=False,
+                                        n_jobs=1,
+                                        n_threads=None)
         
         # Compute power production
         P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver, results = compute_power(hydrodynamic_solver,

@@ -40,7 +40,7 @@ class CapytaineSolver:
             test_matrix = xr.Dataset(coords=input_dict)
             hydrodynamic_coefficients = cpt.BEMSolver().fill_dataset(test_matrix, combinedfloatingbodies)
             hydrodynamic_coefficients.excitation_force.values = np.conj(hydrodynamic_coefficients.excitation_force.values) # use exp(+i omega t) instead of exp(-i omega t)
-        return hydrodynamic_coefficients
+        return hydrodynamic_coefficients, None, None
 
     def compute_hydrostatics(self, floatingbody_list,
                              rho=_default_environment_settings["rho"],

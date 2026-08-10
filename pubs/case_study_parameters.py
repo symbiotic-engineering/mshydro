@@ -63,8 +63,8 @@ def get_convergence_params(WEC_type):
 IMS_max_order = int(1e4)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
-cut_off_perc = 20.0 # percent that velocity potential should decay before neglecting interactions between another WEC [%]
-cut_off_distance = 350 # distance that interactions are cut off [m]
+cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
+cut_off_distance = 20 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 
 # Standard methods
