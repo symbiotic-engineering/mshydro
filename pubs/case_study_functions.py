@@ -87,8 +87,16 @@ def intrinsic_impedance(omega, M_mat, A_mat, B_mat, C_mat):
     Z_mat = (1/(1j*omega)) * (-omega**2 * (M_mat + A_mat) + 1j*omega*B_mat + C_mat)
     return Z_mat
 
-def optimal_pto_impedance(Z_mat):
-    Z_pto_mat = np.conj(Z_mat)
+def optimal_pto_impedance(Z_mat, A_iso, B_iso, M_mat, C_mat, omega_dom, max_idx, controller):
+
+    if controller=="complex conjugate":
+        Z_pto_mat = np.conj(Z_mat)
+
+    elif controller=="passive":
+        Z_pto_mat = np.zeros_like(Z_mat,dtype=complex)
+        for i in range(len(Z_mat[:,0])):
+            B_pto = np.sqrt(B_iso[i][i,0,max_idx]**2 + (omega_dom*(M_mat[i,i] + A_iso[i][i,0,max_idx])-C_mat[i,i]/omega_dom)**2)
+            Z_pto_mat[i,i] = B_pto    
     return Z_pto_mat
 
 def optimal_WEC_velocity(Z_mat,Z_pto_mat,f_hat_ex_vec,a_n,psi_n):
@@ -106,7 +114,14 @@ def compute_all_average_mechanical_powers(omegas,
                                            C_mat,
                                            A_array,
                                            B_array,
-                                           f_hat_ex_array):
+                                           f_hat_ex_array,
+                                           A_iso,
+                                           B_iso,
+                                           omega_dominant,
+                                           max_idx,
+                                           controller="passive"):
+
+
     
     Q = len(M_mat[:,0])
     N_omega = len(omegas)
@@ -120,7 +135,7 @@ def compute_all_average_mechanical_powers(omegas,
         f_hat_ex_vec = f_hat_ex_array[n,0,:]
 
         Z_mat = intrinsic_impedance(omega, M_mat, A_mat, B_mat, C_mat)
-        Z_pto_mat = optimal_pto_impedance(Z_mat)
+        Z_pto_mat = optimal_pto_impedance(Z_mat, A_iso, B_iso, M_mat, C_mat, omega_dominant, max_idx, controller)
         v_hat_vec = optimal_WEC_velocity(Z_mat,Z_pto_mat,f_hat_ex_vec,a_n,psi_n)
         p_bar_vec = optimal_average_mechanical_power(Z_pto_mat, v_hat_vec)
         P_bar_mat[:,n] = p_bar_vec
@@ -137,6 +152,7 @@ def compute_power(hydrodynamic_solver,
                   gamma_vec,
                   floatingbody_list,
                   sea_state_parameters,
+                  controller,
                   omega_0=params.omega_0,
                   N_omega=params.N_omega,
                   betas=params.betas,
@@ -152,6 +168,10 @@ def compute_power(hydrodynamic_solver,
                       show_spectrum=False)
     
     a_vec = generate_wave_amplitudes(S_vec,omegas)
+
+    # Index that largest amplitude occurs
+    max_idx = np.array(a_vec).argmax()
+    omega_dominant = omegas[max_idx]
 
     psi_vec = generate_random_phase(N_omega, save=True, reuse=True)
 
@@ -169,6 +189,10 @@ def compute_power(hydrodynamic_solver,
     B_array = hydrodynamic_coefficients.radiation_damping.values
     f_hat_ex_array = hydrodynamic_coefficients.excitation_force.values
 
+    # Isolated radiation coeffs
+    A_iso = globaldata.A_global
+    B_iso = globaldata.B_global
+
     P_bar_mat, p_bar_total = compute_all_average_mechanical_powers(omegas,
                                            a_vec,
                                            psi_vec,
@@ -176,7 +200,12 @@ def compute_power(hydrodynamic_solver,
                                            C_mat,
                                            A_array,
                                            B_array,
-                                           f_hat_ex_array)
+                                           f_hat_ex_array,
+                                           A_iso,
+                                           B_iso,
+                                           omega_dominant,
+                                           max_idx,
+                                           controller=controller)
 
     return P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver, results  
 
@@ -583,6 +612,7 @@ def WEC_array_calculations(WEC_type,
                            sea_state_index,
                            list_of_methods,
                            ground_truth_method,
+                           controller,
                            show_WEC_mesh=False,
                            show_array_layout=False,
                            show_hydrodynamic_coefficients=False,
@@ -644,7 +674,7 @@ def WEC_array_calculations(WEC_type,
 
     for method in list_of_methods:
 
-        if method is "BEM":
+        if method == "BEM":
             # Use Capytaine
             hydrodynamic_solver = wam.CapytaineSolver()
         else:
@@ -683,6 +713,7 @@ def WEC_array_calculations(WEC_type,
                         gamma_vec,
                         floatingbody_list,
                         sea_state_parameters,
+                        controller,
                         omega_0=params.omega_0,
                         N_omega=params.N_omega,
                         betas=params.betas,
@@ -710,9 +741,14 @@ def WEC_array_calculations(WEC_type,
                                         save_fig=False)
 
     power_errors = compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
+
+    H_s = sea_state_parameters["H_s"]
+    T_e = sea_state_parameters["T_p"]*0.858
+
+    max_theoretical_power = (rho*g**2)/(64*np.pi)*H_s**2*T_e
  
     
-    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis, list_of_results
+    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis, list_of_results, max_theoretical_power
 
 
 

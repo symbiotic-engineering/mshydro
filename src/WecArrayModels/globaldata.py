@@ -358,6 +358,8 @@ class GlobalData:
                             G_global=self.G_global[:,:,k],
                             T_global=self.T_global[:,:,k],
                             D_global=self.D_global[:,:,k],
+                            T_global_mask=self.T_global_mask[:,:,k],
+                            D_global_mask=self.D_global_mask[:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=num_bodies,
@@ -374,6 +376,8 @@ class GlobalData:
                             G_global=self.G_global[:,:,k],
                             E_global=self.E_global, # independent of frequency
                             D_P_global=self.D_P_global[:,:,k],
+                            E_global_mask=self.E_global_mask, # independent of frequency
+                            D_P_global_mask=self.D_P_global_mask[:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=num_bodies,
@@ -393,6 +397,8 @@ class GlobalData:
                                 G_global=self.G_global[:,:,k],
                                 T_global=self.T_global[:,:,k],
                                 D_global=self.D_global[:,:,k],
+                                T_global_mask=self.T_global_mask[:,:,k],
+                                D_global_mask=self.D_global_mask[:,:,k],
                                 a_A_R_global=self.a_A_R_global[b][:,j,k],
                                 added_mass=self.A_global[b][:,j,k],
                                 radiation_damping=self.B_global[b][:,j,k],
@@ -411,6 +417,8 @@ class GlobalData:
                             G_global=self.G_global[:,:,k],
                             E_global=self.E_global, # independent of frequency
                             D_P_global=self.D_P_global[:,:,k],
+                            E_global_mask=self.E_global_mask, # independent of frequency
+                            D_P_global_mask=self.D_P_global_mask[:,:,k],
                             a_A_R_global=self.a_A_R_global[b][:,j,k],
                             added_mass=self.A_global[b][:,j,k],
                             radiation_damping=self.B_global[b][:,j,k],

@@ -19,16 +19,20 @@ class InteractionProblem:
         self.MBE_body_indices = MBE_body_indices
 
 class CylindricalWaveInteractionProblem(InteractionProblem):
-    def __init__(self, *, T_global=None, D_global=None, **kwargs):
+    def __init__(self, *, T_global=None, D_global=None, T_global_mask=None, D_global_mask=None, **kwargs):
         super().__init__(**kwargs)
         self.T_global = T_global
         self.D_global = D_global
+        self.T_global_mask = T_global_mask
+        self.D_global_mask = D_global_mask
 
 class PlaneWaveInteractionProblem(InteractionProblem):
-    def __init__(self, *, E_global=None, D_P_global=None, **kwargs):
+    def __init__(self, *, E_global=None, D_P_global=None, E_global_mask=None, D_P_global_mask=None, **kwargs):
         super().__init__(**kwargs)
         self.E_global = E_global
         self.D_P_global = D_P_global
+        self.E_global_mask = E_global_mask
+        self.D_P_global_mask = D_P_global_mask
 
 class CylindricalWaveDiffractionInteractionProblem(CylindricalWaveInteractionProblem):
     def __init__(self, *, a_A_I_global=None, beta=None, **kwargs):

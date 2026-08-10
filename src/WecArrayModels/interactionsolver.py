@@ -91,20 +91,20 @@ class InteractionSolver:
     def NMS_solver(self,
                    D_eff,
                    T_eff,
-                   a_A_eff,
-                   matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
+                   D_eff_mask,
+                   T_eff_mask,
+                   a_A_eff):
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
         D_size = len(D_eff[:,0])
-        D_times_T = MatrixOperations().D_times_T_matrix_product(D=D_eff,
-                                                      T=T_eff,
-                                                      method=self.matrix_product_method,
-                                                      atol=self.matrix_product_atol,
-                                                      rtol=self.matrix_product_rtol,
-                                                      block_size=matrix_product_block_size,
-                                                      use_last_output=self.matrix_product_use_last_output,
-                                                      save_input_and_output=self.matrix_product_save_input_and_output) 
+        D_times_T = MatrixOperations().matrix_product(
+                       A=D_eff,
+                       B=T_eff,
+                       A_mask=D_eff_mask,
+                       B_mask=T_eff_mask,
+                       method="structured sparse")
+        
         a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_size)-D_times_T),
                                                   b=(D_eff@a_A_eff),
                                                   method=self.linear_solve_method,
@@ -116,8 +116,9 @@ class InteractionSolver:
     def IMS_solver(self,
                    D_eff,
                    T_eff,
-                   a_A_eff,
-                   matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
+                   D_eff_mask,
+                   T_eff_mask,
+                   a_A_eff):
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
@@ -127,55 +128,54 @@ class InteractionSolver:
         perc_conv = self.percent_convergence_between_iterations
 
         # Note, this is not cumulative
-        a_D_eff_all_orders = np.zeros((D_size,max_s), dtype=np.complex128)            
+        a_D_eff_all_orders = np.zeros((D_size,max_s), dtype=np.complex128)  
+
+        D_times_T = MatrixOperations().matrix_product(
+                               A=D_eff,
+                               B=T_eff,
+                               A_mask=D_eff_mask,
+                               B_mask=T_eff_mask,
+                               method="structured sparse")          
 
         for s in range(max_s):
             if s==0:
                 a_D_eff_all_orders[:,0] = D_eff @ a_A_eff 
                 a_D_eff = a_D_eff_all_orders[:,0] # Note, a_D_eff is cumulative 
-            else:
-                D_times_T = MatrixOperations().D_times_T_matrix_product(D=D_eff,
-                                                      T=T_eff,
-                                                      method=self.matrix_product_method,
-                                                      atol=self.matrix_product_atol,
-                                                      rtol=self.matrix_product_rtol,
-                                                      block_size=matrix_product_block_size,
-                                                      use_last_output=self.matrix_product_use_last_output,
-                                                      save_input_and_output=self.matrix_product_save_input_and_output)    
+            else:  
                 a_D_eff_all_orders[:,s] = D_times_T @ a_D_eff_all_orders[:,s-1] 
                 a_D_eff += a_D_eff_all_orders[:,s]
 
                 num=np.linalg.norm(a_D_eff_all_orders[:,s])
                 den=np.linalg.norm(a_D_eff)
                 c = 100 * np.linalg.norm(a_D_eff_all_orders[:,s])/np.linalg.norm(a_D_eff)
-                print(f"num {num}")
-                print(f"den {den}")
-                print(f"c {c}")
-                print(f"s {s}")
+
                 if c < perc_conv:
                     break
-                
-
+    
         return a_D_eff, s
     
+
 
     def MS_solver(self,
                   D_eff,
                   T_eff,
-                  a_A_eff,
-                  matrix_product_block_size=_default_matrix_settings["D_times_T_block_size"]):
+                  D_eff_mask,
+                  T_eff_mask,
+                  a_A_eff):
 
         if self.multiple_scattering_method=='noniterative':
             a_D_eff = self.NMS_solver(D_eff,
                                       T_eff,
-                                      a_A_eff,
-                                      matrix_product_block_size=matrix_product_block_size)
+                                      D_eff_mask,
+                                      T_eff_mask,
+                                      a_A_eff)
             s = None                
         elif self.multiple_scattering_method=='iterative':
             a_D_eff, s = self.IMS_solver(D_eff,
                                          T_eff,
-                                         a_A_eff,
-                                         matrix_product_block_size=matrix_product_block_size)
+                                         D_eff_mask,
+                                         T_eff_mask,
+                                         a_A_eff)
         return a_D_eff, s
     
     
@@ -197,15 +197,18 @@ class InteractionSolver:
 
         if isinstance(interactionproblem,CylindricalWaveInteractionProblem):
             D_global = interactionproblem.D_global
+            D_global_mask = interactionproblem.D_global_mask
             T_global = interactionproblem.T_global
-            block_size = 2*interactionproblem.truncation_order + 1 #2M+1
+            T_global_mask = interactionproblem.T_global_mask
             
             if isinstance(interactionproblem,CylindricalWaveDiffractionInteractionProblem):
                 a_A_I_global = interactionproblem.a_A_I_global
-                a_D_global, s = self.MS_solver(D_global,
-                                               T_global,
-                                               a_A_I_global,
-                                               matrix_product_block_size=block_size)
+                a_D_global, s = self.MS_solver(D_eff=D_global,
+                                               T_eff=T_global,
+                                               D_eff_mask=D_global_mask,
+                                               T_eff_mask=T_global_mask,
+                                               a_A_eff=a_A_I_global,
+                                               )
                 force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
@@ -215,10 +218,12 @@ class InteractionSolver:
                 
             elif isinstance(interactionproblem,CylindricalWaveRadiationInteractionProblem):
                 a_A_R_global = interactionproblem.a_A_R_global
-                a_D_global, s = self.MS_solver(D_global,
-                                               T_global,
-                                               a_A_R_global,
-                                               matrix_product_block_size=block_size)
+                a_D_global, s = self.MS_solver(D_eff=D_global,
+                                               T_eff=T_global,
+                                               D_eff_mask=D_global_mask,
+                                               T_eff_mask=T_global_mask,
+                                               a_A_eff=a_A_R_global,
+                                               )
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
                 force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
@@ -230,15 +235,18 @@ class InteractionSolver:
                            
         if isinstance(interactionproblem,PlaneWaveInteractionProblem):
             D_P_global = interactionproblem.D_P_global
+            D_P_global_mask = interactionproblem.D_P_global_mask
             E_global = interactionproblem.E_global
-            block_size = None
+            E_global_mask = interactionproblem.E_global_mask
 
             if isinstance(interactionproblem,PlaneWaveDiffractionInteractionProblem):
                 a_A_I_global = interactionproblem.a_A_I_global
-                a_P_global, s = self.MS_solver(D_P_global,
-                                               E_global,
-                                               a_A_I_global,
-                                               matrix_product_block_size=block_size)
+                a_P_global, s = self.MS_solver(D_eff=D_P_global,
+                                               T_eff=E_global,
+                                               D_eff_mask=D_P_global_mask,
+                                               T_eff_mask=E_global_mask,
+                                               a_A_eff=a_A_I_global,
+                                               )                
                 force = self.compute_force_from_plane_waves(a_A_I_global, a_P_global, E_global, G_global)
                 result = PlaneWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
@@ -248,10 +256,12 @@ class InteractionSolver:
 
             elif isinstance(interactionproblem,PlaneWaveRadiationInteractionProblem):
                 a_A_R_global = interactionproblem.a_A_R_global
-                a_P_global, s = self.MS_solver(D_P_global,
-                                               E_global,
-                                               a_A_R_global,
-                                               matrix_product_block_size=block_size)
+                a_P_global, s = self.MS_solver(D_eff=D_P_global,
+                                                T_eff=E_global,
+                                                D_eff_mask=D_P_global_mask,
+                                                T_eff_mask=E_global_mask,
+                                                a_A_eff=a_A_R_global,
+                                                ) 
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
                 force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_plane_waves(a_A_R_global, a_P_global, E_global, G_global)
@@ -443,9 +453,6 @@ class InteractionSolver:
         excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
         list_of_indices = ManyBodyExpansion().generate_combinations_of_indices(indices, MBE_order) # all of same order
-
-        print(f"list_of_indices inside compute_total_psi: {list_of_indices}")
-
         
         for MBE_body_indices in list_of_indices:
 
@@ -454,7 +461,6 @@ class InteractionSolver:
             for index in MBE_body_indices:
                 MBE_dofs.extend(dof_list[index])
 
-            # print(f"MBE_dofs: {MBE_dofs}")
 
             for inf_dof in MBE_dofs:
                 for i_omega, omega in enumerate(omegas):

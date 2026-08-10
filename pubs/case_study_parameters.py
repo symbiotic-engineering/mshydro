@@ -2,9 +2,9 @@ import numpy as np
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 
 # roughly from Sandia RM3 paper
-sea_state_1 = {"T_p":6.5,"H_s":1.75}
-sea_state_2 = {"T_p":7.5,"H_s":1.75}
-sea_state_3 = {"T_p":8.5,"H_s":1.75}
+sea_state_1 = {"T_p":6.5/0.858,"H_s":1.75}
+sea_state_2 = {"T_p":7.5/0.858,"H_s":1.75}
+sea_state_3 = {"T_p":8.5/0.858,"H_s":1.75}
 sea_states = [sea_state_1, sea_state_2, sea_state_3]
 
 omega_0 = 0.1 # fundamental frequency [rad/s] 
@@ -64,7 +64,7 @@ IMS_max_order = int(1e4)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
-cut_off_distance = 20 # distance that interactions are cut off [m]
+cut_off_distance = 50 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 
 # Standard methods

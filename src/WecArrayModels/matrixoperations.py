@@ -1,4 +1,5 @@
 import numpy as np
+import numba as nb
 from scipy.linalg import lu_factor, lu_solve
 from scipy.sparse import csr_matrix
 import scipy.sparse.linalg as ssl
@@ -80,10 +81,10 @@ class MatrixOperations:
            
 
 
-        
-
     # Compute A @ B = C. If necessary quantities were cached from the last solve, reuse these. 
     def matrix_product(self, A, B,
+                       A_mask=None,
+                       B_mask=None,
                        method=_default_matrix_settings["matrix_product_method"],
                        atol=_default_matrix_settings["absolute_tolerance_for_zeroing"],
                        rtol=_default_matrix_settings["relative_tolerance_for_zeroing"],
@@ -97,7 +98,8 @@ class MatrixOperations:
                 if save_input_and_output:
                     self.last_matrix_product_input=(A, B, method)
                     self.last_matrix_product_output = C
-        elif method=="sparse":
+
+        elif method=="arbitrary sparse":
             if self.last_matrix_product_input==(A, B, method, atol, rtol) and use_last_output:
                 C = self.last_matrix_product_output
             else:
@@ -110,9 +112,24 @@ class MatrixOperations:
                 if save_input_and_output:
                     self.last_matrix_product_input=(A, B, method, atol, rtol)
                     self.last_matrix_product_output = C
+
+        elif method=="structured sparse":
+            if self.last_matrix_product_input==(A, B, method) and use_last_output:
+                C = self.last_matrix_product_output
+            else:
+                pairs = precompute_sparsity_pairs(A_mask, B_mask)
+                n_rows = len(A[:,0])
+                n_cols = len(B[0,:])
+                C_dummy = np.zeros((n_rows,n_cols), dtype=np.complex128)
+                C = custom_sparse_matmul(A, B, pairs, C_dummy)
+                if save_input_and_output:
+                    self.last_matrix_product_input=(A, B, method)
+                    self.last_matrix_product_output = C
         return C
     
-    # specific matrix product for sparcity pattern of D and T. uses matrix_product for each block
+    
+    # specific matrix product for sparsity pattern of D and T. uses matrix_product for each block
+    # (Note, number of FLOPs is the same with and without cut-off applied. Instead, should use method="structured sparse")
     def D_times_T_matrix_product(self, D, T,
                        method=_default_matrix_settings["matrix_product_method"],
                        atol=_default_matrix_settings["absolute_tolerance_for_zeroing"],
@@ -153,41 +170,6 @@ class MatrixOperations:
                 self.last_matrix_product_output = D_times_T
         return D_times_T
 
-    # def D_times_vector_matrix_product(self, D, a_A,
-    #                                   method=_default_matrix_settings["matrix_product_method"],
-    #                                   atol=_default_matrix_settings["absolute_tolerance_for_zeroing"],
-    #                                   rtol=_default_matrix_settings["relative_tolerance_for_zeroing"],
-    #                                   block_size=_default_matrix_settings["D_times_T_block_size"]):
-    #     # ensure it is a vector
-    #     if a_A.ndim==1: # vector
-    #         a_A_vec = a_A
-    #     elif a_A.ndim==2: # matrix
-    #         a_A_vec = a_A.flatten()
-            
-    #     if block_size is None:
-    #         a_D = self.matrix_product(A=D,
-    #                                 B=a_A_vec[:,None],
-    #                                 method=method,
-    #                                 atol=atol,
-    #                                 rtol=rtol,
-    #                                 use_last_output=False,
-    #                                 save_input_and_output=False).flatten()
-    #     else:
-    #         num_rows = np.shape(D)[0]
-    #         N = int(num_rows/block_size) # this must be an integer
-    #         a_D = np.zeros((N*block_size), dtype=np.complex128)
-    #         for i in range(N):
-    #             D_block = D[i*block_size:(i+1)*block_size,i*block_size:(i+1)*block_size]
-    #             a_A_block = a_A_vec[i*block_size:(i+1)*block_size]
-    #             a_D[i*block_size:(i+1)*block_size] = self.matrix_product(A=D_block,
-    #                                                 B=a_A_block[:,None],
-    #                                                 method=method,
-    #                                                 atol=atol,
-    #                                                 rtol=rtol,
-    #                                                 use_last_output=False,
-    #                                                 save_input_and_output=False).flatten()
-
-    #     return a_D
 
     def zero_out(self,
                  A,
@@ -201,3 +183,22 @@ class MatrixOperations:
         bool_array = atol_bool_array | rtol_bool_array # if either are true, the result is true
         A[bool_array]=0
         return A
+
+
+def precompute_sparsity_pairs(A_mask, B_mask):
+    active_pairs = A_mask[:, None, :] & B_mask.T[None, :, :]
+    rows, cols, inner = np.where(active_pairs)
+    
+    pairs = np.column_stack((rows, cols, inner)).astype(np.int32)
+    return pairs
+
+
+@nb.njit(fastmath=True)
+def custom_sparse_matmul(A, B, pairs, C_out):
+    C_out.fill(0.0 + 0.0j)
+    for idx in range(len(pairs)):
+        i = pairs[idx, 0]
+        j = pairs[idx, 1]
+        k = pairs[idx, 2]
+        C_out[i, j] += A[i, k] * B[k, j]
+    return C_out
