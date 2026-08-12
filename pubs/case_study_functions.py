@@ -190,8 +190,13 @@ def compute_power(hydrodynamic_solver,
     f_hat_ex_array = hydrodynamic_coefficients.excitation_force.values
 
     # Isolated radiation coeffs
-    A_iso = globaldata.A_global
-    B_iso = globaldata.B_global
+    if globaldata is not None:
+        A_iso = globaldata.A_global
+        B_iso = globaldata.B_global
+    else:
+        A_iso = None
+        B_iso = None
+
 
     P_bar_mat, p_bar_total = compute_all_average_mechanical_powers(omegas,
                                            a_vec,
@@ -350,12 +355,14 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
 
     # Added mass figure
     fig, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
-    for i_inf, inf_dof in enumerate(dof_list):
-        for i_rad, rad_dof in enumerate(dof_list):
-            A_string = ' $A_{' + str(i_inf+1) + str(i_rad+1) + '}$'
-            units_string = added_mass_units(inf_dof,rad_dof)
+    for k in range(num_methods):
+        dof_list = list(list_of_data[k].influenced_dof.values)
+        for i_inf, inf_dof in enumerate(dof_list):
+            for i_rad, rad_dof in enumerate(dof_list):
 
-            for k in range(num_methods):
+                A_string = ' $A_{' + str(i_inf+1) + str(i_rad+1) + '}$'
+                units_string = added_mass_units(inf_dof,rad_dof)
+            
                 A_data = list_of_data[k].added_mass.sel(radiating_dof=rad_dof,
                                                         influenced_dof=inf_dof).values
                 ax[i_inf, i_rad].plot(omegas[start_ind:],
@@ -384,12 +391,13 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
 
     # Radiation damping figure
     fig, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
-    for i_inf, inf_dof in enumerate(dof_list):
-        for i_rad, rad_dof in enumerate(dof_list):
-            B_string = ' $B_{' + str(i_inf+1) + str(i_rad+1) + '}$'
-            units_string = radiation_damping_units(inf_dof,rad_dof)
+    for k in range(num_methods):
+        dof_list = list(list_of_data[k].influenced_dof.values)
+        for i_inf, inf_dof in enumerate(dof_list):
+            for i_rad, rad_dof in enumerate(dof_list):
+                B_string = ' $B_{' + str(i_inf+1) + str(i_rad+1) + '}$'
+                units_string = radiation_damping_units(inf_dof,rad_dof)
 
-            for k in range(num_methods):
                 B_data = list_of_data[k].radiation_damping.sel(radiating_dof=rad_dof,
                                                         influenced_dof=inf_dof).values
                 ax[i_inf, i_rad].plot(omegas[start_ind:],
@@ -422,13 +430,15 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
     if N_beta==1:
         ax_re=ax_re[:,None]
         ax_im=ax_im[:,None]
-    for i_inf, inf_dof in enumerate(dof_list):
-        for i_beta, beta in enumerate(betas):
-            F_Re_string = ' $\mathrm{Re}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
-            F_Im_string = ' $\mathrm{Im}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
-            units_string = excitation_force_units(inf_dof)
 
-            for k in range(num_methods):
+    for k in range(num_methods): 
+        dof_list = list(list_of_data[k].influenced_dof.values)   
+        for i_inf, inf_dof in enumerate(dof_list):
+            for i_beta, beta in enumerate(betas):
+                F_Re_string = ' $\mathrm{Re}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
+                F_Im_string = ' $\mathrm{Im}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
+                units_string = excitation_force_units(inf_dof)
+            
                 F_data = list_of_data[k].excitation_force.sel(wave_direction=beta,
                                                         influenced_dof=inf_dof).values
                 ax_re[i_inf, i_beta].plot(omegas[start_ind:],
@@ -613,6 +623,7 @@ def WEC_array_calculations(WEC_type,
                            list_of_methods,
                            ground_truth_method,
                            controller,
+                           N_WECs=None,
                            show_WEC_mesh=False,
                            show_array_layout=False,
                            show_hydrodynamic_coefficients=False,
@@ -647,7 +658,8 @@ def WEC_array_calculations(WEC_type,
     sep_dis = sep_dis_diameters * WEC_diameter # [m]
 
     # Generate array layout
-    N_WECs = int(N_rows**2)
+    if N_WECs is None:
+        N_WECs = int(N_rows**2)
     floatingbody_list = []
     for i in range(N_WECs):
         floatingbody_list.append(floatingbody.copy(name=f"floatingbody{i}"))
