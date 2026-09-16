@@ -29,7 +29,7 @@ RM5_N_th = 143
 CorPower_N_th = 143
 # number of incident wave directions
 RM3_N_beta = 1
-RM5_N_beta = None
+RM5_N_beta = 21
 CorPower_N_beta = 1
 # truncation order M
 RM3_M = None
