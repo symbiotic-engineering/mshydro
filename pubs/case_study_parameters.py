@@ -2,7 +2,7 @@ import numpy as np
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 
 # roughly from Sandia RM3 paper
-sea_state_1 = {"T_p":6.5/0.858,"H_s":1.75}
+sea_state_1 = {"T_p":6.5/0.858,"H_s":1.75} # Most likely sea state
 sea_state_2 = {"T_p":7.5/0.858,"H_s":1.75}
 sea_state_3 = {"T_p":8.5/0.858,"H_s":1.75}
 sea_states = [sea_state_1, sea_state_2, sea_state_3]
@@ -14,15 +14,15 @@ omegas = np.arange(omega_0, omega_end,omega_0) # vector of frequencies [rad/s]
 betas = np.array([0.0]) # wave directions [rad]
 
 h = 100.0 # fluid depth [m]
-rho = 1000.0 # fluid density [kg/m^3]
+rho = 1025.0 # fluid density [kg/m^3]
 g = 9.81 # acceleration due to gravity [m/s^2]
 
 
 # From convergence studies
 # number of panels
-RM3_max_face_radius = None
-RM5_max_face_radius = None
-CorPower_max_face_radius = 0.24
+RM3_mesh_size_factor = 0.4
+RM5_mesh_size_factor = 0.35
+CorPower_mesh_size_factor = 0.35
 # number of N_theta=N_h
 RM3_N_th = None
 RM5_N_th = None
@@ -39,19 +39,19 @@ CorPower_M = 4
 def get_convergence_params(WEC_type):
     if WEC_type=='RM3':
         WEC_floatingbody=RM3_floatingbody
-        mesh_size_factor=RM3_max_face_radius
+        mesh_size_factor=RM3_mesh_size_factor
         N_th = RM3_N_th
         N_beta = RM3_N_beta
         M = RM3_M
     elif WEC_type=='RM5':
         WEC_floatingbody=RM5_floatingbody
-        mesh_size_factor = RM5_max_face_radius
+        mesh_size_factor = RM5_mesh_size_factor
         N_th = RM5_N_th
         N_beta = RM5_N_beta
         M = RM5_M
     elif WEC_type=='CorPower':
         WEC_floatingbody=CorPower_floatingbody
-        mesh_size_factor=CorPower_max_face_radius
+        mesh_size_factor=CorPower_mesh_size_factor
         N_th = CorPower_N_th
         N_beta = CorPower_N_beta
         M = CorPower_M
