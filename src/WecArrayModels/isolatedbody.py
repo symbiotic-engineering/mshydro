@@ -493,8 +493,8 @@ class IsolatedBodySolver:
                 * part5 
                 * part6 
                 )
-            int_z = np.trapz(Integrand, z_vals, axis=1)
-            wave_coefficient_vector[i] = np.trapz(int_z, theta_vals)
+            int_z = np.trapezoid(Integrand, z_vals, axis=1)
+            wave_coefficient_vector[i] = np.trapezoid(int_z, theta_vals)
         return wave_coefficient_vector
 
 

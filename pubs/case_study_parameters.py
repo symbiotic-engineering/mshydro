@@ -24,11 +24,11 @@ RM3_mesh_size_factor = 0.4
 RM5_mesh_size_factor = 0.35
 CorPower_mesh_size_factor = 0.35
 # number of N_theta=N_h
-RM3_N_th = None
-RM5_N_th = None
+RM3_N_th = 143
+RM5_N_th = 143
 CorPower_N_th = 143
 # number of incident wave directions
-RM3_N_beta = None
+RM3_N_beta = 1
 RM5_N_beta = None
 CorPower_N_beta = 1
 # truncation order M
