@@ -303,8 +303,8 @@ class IsolatedBodySolver:
         
         N_bodies = len(floatingbody_list)
         N_beta=self.N_beta
-        if isinstance(N_beta, int):
-            N_beta_list = [N_beta] * N_bodies
+        if isinstance(N_beta, (int, np.integer)):
+            N_beta_list = [int(N_beta)] * N_bodies
         elif len(N_beta)==N_bodies:
             N_beta_list=N_beta
         else:
