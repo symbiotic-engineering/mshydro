@@ -29,11 +29,11 @@ RM5_N_th = 143
 CorPower_N_th = 143
 # number of incident wave directions
 RM3_N_beta = 1
-RM5_N_beta = 21
+RM5_N_beta = 26
 CorPower_N_beta = 1
 # truncation order M
-RM3_M = None
-RM5_M = None
+RM3_M = 7
+RM5_M = 11
 CorPower_M = 4
 
 def get_convergence_params(WEC_type):
