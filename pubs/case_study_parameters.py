@@ -64,7 +64,7 @@ IMS_max_order = int(1e4)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
-cut_off_distance = 50 # distance that interactions are cut off [m]
+cut_off_distance = 2000 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 
 # Standard methods
@@ -93,7 +93,7 @@ UA_settings = {'waveform':'cylindrical',
                 'MBE_max_order':None}
 
 # Point absorber approximation
-PA_settings = {'waveform':'cylindrical',
+PAA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'iterative',
                 'maximum_scattering_order':1,
                 'percent_convergence_between_iterations':IMS_conv_perc,
@@ -102,7 +102,7 @@ PA_settings = {'waveform':'cylindrical',
                 'MBE_max_order':None}
 
 # Plane wave methods
-NMSwPWA_settings = {'waveform':'plane',
+NMS_PWA_settings = {'waveform':'plane',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
@@ -111,7 +111,7 @@ NMSwPWA_settings = {'waveform':'plane',
                 'MBE_max_order':None}
 
 # Cut-off methods
-NMSwCO_settings = {'waveform':'cylindrical',
+NMS_IDCA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
@@ -120,7 +120,7 @@ NMSwCO_settings = {'waveform':'cylindrical',
                 'MBE_max_order':None}
 
 # Many body expansion methods
-NMSwMBE_settings = {'waveform':'cylindrical',
+NMS_MBEA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
@@ -128,7 +128,7 @@ NMSwMBE_settings = {'waveform':'cylindrical',
                 'percent_decay_before_cut_off':None,
                 'MBE_max_order':MBE_max_order}
 
-NMSwMBEaCO_settings = {'waveform':'cylindrical',
+NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
                 'percent_convergence_between_iterations':None,
@@ -139,8 +139,10 @@ NMSwMBEaCO_settings = {'waveform':'cylindrical',
 InteractionSolver_settings = {'UA':UA_settings,
                               'NMS':NMS_settings,
                               'IMS':IMS_settings,
-                              'PA':PA_settings,
-                              'NMSwPWA':NMSwPWA_settings,
-                              'NMSwCO':NMSwCO_settings,
-                              'NMSwMBE':NMSwMBE_settings,
-                              'NMSwMBEaCO':NMSwMBEaCO_settings}
+                              'PAA':PAA_settings,
+                              'NMS+PWA':NMS_PWA_settings,
+                              'NMS+IDCA':NMS_IDCA_settings,
+                              'NMS+MBEA':NMS_MBEA_settings,
+                              'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings}
+
+

@@ -8,7 +8,7 @@ import sys
 sys.path.append("..")
 from src.WecArrayModels.defaultvalues import _default_environment_settings
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
-from plot_info import colors, marker_list, color_list
+from plot_info import colors, marker_list, color_list, plot_info_per_method
 import src.WecArrayModels as wam
 plt.rcParams['font.family'] = 'serif'
 plt.rcParams['mathtext.fontset'] = 'cm'
@@ -233,7 +233,7 @@ def generate_grid(sep_dis, N_WECs, N_rows, floatingbody_list=None, show_plot=Fal
                 vert_mat = floatingbody.mesh.vertices
                 radial_dis_list = []
                 for i in range(len(vert_mat[:,0])):
-                    vec = vert_mat[i,1:2]
+                    vec = vert_mat[i,0:2]
                     radial_dis_list.append(np.linalg.norm(vec))
                 rad_list.append(np.max(radial_dis_list))
         else:
@@ -330,7 +330,11 @@ def excitation_force_units(inf_dof):
     return units_string
 
 
-def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=False, start_ind=0):
+def plot_hydrodynamic_coefficients(list_of_methods,
+                                   list_of_data,
+                                   save_figs=False,
+                                   save_figs_label=None,
+                                   start_ind=0):
 
     dof_list = list(list_of_data[0].influenced_dof.values)
     omegas = list_of_data[0].omega.values
@@ -345,7 +349,7 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
     l_width_vec = np.linspace(l_width_max,l_width_min,num_methods)
     m_size_vec = np.linspace(m_size_max,m_size_min,num_methods)
     lab_size = 12
-    leg_size = 8
+    leg_size = 18
     l_width_scale = 0 # how much to decrease line width for each method
     m_size_scale = 0 # how much to decrease marker size for each method
     # start_ind = 2 # what index to start plots at
@@ -354,7 +358,7 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
 
 
     # Added mass figure
-    fig, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
+    fig_added_mass, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
     for k in range(num_methods):
         dof_list = list(list_of_data[k].influenced_dof.values)
         for i_inf, inf_dof in enumerate(dof_list):
@@ -367,18 +371,18 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
                                                         influenced_dof=inf_dof).values
                 ax[i_inf, i_rad].plot(omegas[start_ind:],
                             A_data[start_ind:]/1000,
-                                marker=marker_list[k],
+                                marker=plot_info_per_method[list_of_methods[k]]['marker'],
                                 linestyle='-',
-                                color=color_list[k],
+                                color=plot_info_per_method[list_of_methods[k]]['color'],
                                 label=list_of_methods[k],
                                 linewidth=l_width_vec[k],
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-            ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
-            ax[i_inf,i_rad].set_ylabel(A_string + units_string, fontsize=lab_size)
-            if i_inf==Q-1:
-                ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+                ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
+                ax[i_inf,i_rad].set_ylabel(A_string + units_string, fontsize=lab_size)
+                if i_inf==Q-1:
+                    ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
     plt.tight_layout()
     handles, labels = [], []
     for axis in ax.flatten():
@@ -386,11 +390,19 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
             if l not in labels:  # Avoid duplicate entries
                 handles.append(h)
                 labels.append(l)
-    fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
 
+    fig_added_mass.legend(
+        handles, 
+        labels, 
+        loc='center left', 
+        bbox_to_anchor=(1.01, 0.5), 
+        borderaxespad=0, 
+        frameon=False,
+        fontsize=leg_size  
+    )
 
     # Radiation damping figure
-    fig, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
+    fig_damping, ax = plt.subplots(Q, Q, figsize=(2.5*Q,2.5*Q), sharex=True, sharey=True)
     for k in range(num_methods):
         dof_list = list(list_of_data[k].influenced_dof.values)
         for i_inf, inf_dof in enumerate(dof_list):
@@ -402,18 +414,18 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
                                                         influenced_dof=inf_dof).values
                 ax[i_inf, i_rad].plot(omegas[start_ind:],
                             B_data[start_ind:]/1000,
-                                marker=marker_list[k],
+                                marker=plot_info_per_method[list_of_methods[k]]['marker'],
                                 linestyle='-',
-                                color=color_list[k],
+                                color=plot_info_per_method[list_of_methods[k]]['color'],
                                 label=list_of_methods[k],
                                 linewidth=l_width_vec[k],
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-            ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
-            ax[i_inf,i_rad].set_ylabel(B_string + units_string, fontsize=lab_size)
-            if i_inf==Q-1:
-                ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+                ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
+                ax[i_inf,i_rad].set_ylabel(B_string + units_string, fontsize=lab_size)
+                if i_inf==Q-1:
+                    ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
     plt.tight_layout()
     handles, labels = [], []
     for axis in ax.flatten():
@@ -421,8 +433,16 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
             if l not in labels:  # Avoid duplicate entries
                 handles.append(h)
                 labels.append(l)
-    fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    
+
+    fig_damping.legend(
+        handles, 
+        labels, 
+        loc='center left', 
+        bbox_to_anchor=(1.01, 0.5), 
+        borderaxespad=0, 
+        frameon=False,
+        fontsize=leg_size  
+    )
 
     # Excitation force figures
     fig_re, ax_re = plt.subplots(Q, N_beta, figsize=(2.5*N_beta,2.5*Q), sharex=True, sharey=True)
@@ -435,58 +455,86 @@ def plot_hydrodynamic_coefficients(list_of_methods, list_of_data, save_plots=Fal
         dof_list = list(list_of_data[k].influenced_dof.values)   
         for i_inf, inf_dof in enumerate(dof_list):
             for i_beta, beta in enumerate(betas):
-                F_Re_string = ' $\mathrm{Re}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
-                F_Im_string = ' $\mathrm{Im}(F_{\mathrm{ex},' + str(i_inf+1) + '})$'
+                F_Re_string = ' $\mathrm{Re}(f_{\mathrm{ex},' + str(i_inf+1) + '})$'
+                F_Im_string = ' $\mathrm{Im}(f_{\mathrm{ex},' + str(i_inf+1) + '})$'
                 units_string = excitation_force_units(inf_dof)
             
                 F_data = list_of_data[k].excitation_force.sel(wave_direction=beta,
                                                         influenced_dof=inf_dof).values
                 ax_re[i_inf, i_beta].plot(omegas[start_ind:],
                             np.real(F_data[start_ind:]/1000),
-                                marker=marker_list[k],
+                                marker=plot_info_per_method[list_of_methods[k]]['marker'],
                                 linestyle='-',
-                                color=color_list[k],
+                                color=plot_info_per_method[list_of_methods[k]]['color'],
                                 label=list_of_methods[k],
                                 linewidth=l_width_vec[k],
                                 markersize=m_size_vec[k],
                                 zorder= k)
                 ax_im[i_inf, i_beta].plot(omegas[start_ind:],
                             np.imag(F_data[start_ind:]/1000),
-                                marker=marker_list[k],
+                                marker=plot_info_per_method[list_of_methods[k]]['marker'],
                                 linestyle='-',
-                                color=color_list[k],
+                                color=plot_info_per_method[list_of_methods[k]]['color'],
                                 label=list_of_methods[k],
                                 linewidth=l_width_vec[k],
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-            ax_re[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
-            ax_im[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
-            ax_re[i_inf,i_beta].set_ylabel(F_Re_string + units_string, fontsize=lab_size)
-            ax_im[i_inf,i_beta].set_ylabel(F_Im_string + units_string, fontsize=lab_size)
-            if i_inf==Q-1:
-                ax_re[i_inf,i_beta].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
-                ax_im[i_inf,i_beta].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
-            if i_inf==0:
-                ax_re[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
-                ax_im[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
-    plt.tight_layout()
+                ax_re[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
+                ax_im[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
+                ax_re[i_inf,i_beta].set_ylabel(F_Re_string + units_string, fontsize=lab_size)
+                ax_im[i_inf,i_beta].set_ylabel(F_Im_string + units_string, fontsize=lab_size)
+                if i_inf==Q-1:
+                    ax_re[i_inf,i_beta].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+                    ax_im[i_inf,i_beta].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+                if i_inf==0:
+                    ax_re[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
+                    ax_im[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
+    # plt.tight_layout()
     handles, labels = [], []
-    for axis in ax_re.flatten():
+    for axis in ax.flatten():
         for h, l in zip(*axis.get_legend_handles_labels()):
             if l not in labels:  # Avoid duplicate entries
                 handles.append(h)
                 labels.append(l)
-    fig_re.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    fig_im.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
-    if save_plots:
-        fig_re.savefig(save_folder + "\Real_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_im.savefig(save_folder + "\Imag_Excitation_Force.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig.savefig(save_folder + "\Added_Mass.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig.savefig(save_folder + "\Radiation_Damping.pdf", format='pdf', dpi=300, bbox_inches='tight')
+
+    fig_re.legend(
+        handles, 
+        labels, 
+        loc='center left', 
+        bbox_to_anchor=(1.01, 0.5), 
+        borderaxespad=0, 
+        frameon=False,
+        fontsize=leg_size  
+    )
+
+    fig_im.legend(
+        handles, 
+        labels, 
+        loc='center left', 
+        bbox_to_anchor=(1.01, 0.5), 
+        borderaxespad=0, 
+        frameon=False,
+        fontsize=leg_size  
+    )
+    
+    if save_figs:
+        if save_figs_label is None:
+            save_figs_label = "_"
+
+        fig_re.savefig(save_folder + f"\Real_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_im.savefig(save_folder + f"\Imag_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_added_mass.savefig(save_folder + f"\Added_Mass_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_damping.savefig(save_folder + f"\Radiation_Damping_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
 
 
-def compute_NRMSE(y_true, y_pred, normalization='mean'):
+
+
+
+
+
+
+def compute_NRMSE(y_true, y_pred, normalization='range'):
 
     y_t = np.asarray(y_true).ravel()
     y_p = np.asarray(y_pred).ravel()
@@ -547,9 +595,10 @@ def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground
 def plot_hydrodynamic_coefficients_error(list_of_methods,
                                          ground_truth_method,
                                          hydrodynamic_coefficient_errors,
-                                         save_fig=False):
+                                         save_fig=False,
+                                         save_fig_label=None):
     value_labels = ['Added Mass',
-                    'Radiationa Damping',
+                    'Radiation Damping',
                     'Excitation Force (real)',
                     'Excitation Force (imag)']
     num_values = len(value_labels)
@@ -573,32 +622,45 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
                 width=bar_width, 
                 label=method,
                 edgecolor='black',
-                facecolor=color_list[index],
+                facecolor=plot_info_per_method[method]['color'],
                 linewidth=0.5
             )
             m += 1
             ax.bar_label(rects, fmt='%.2f', padding=3, fontsize=10, rotation=0)
 
 
-    ax.set_ylabel('Normalized RMSE (NRMSE)', fontsize=16)
+    ax.set_ylabel('NRMSE', fontsize=18)
 
 
     ax.set_xticks(x)
-    ax.set_xticklabels(value_labels, fontsize=16)
+    ax.set_xticklabels(value_labels, fontsize=18)
 
     ax.grid(axis='y', linestyle='--', alpha=0.5)
     ax.set_ylim(0, max_val*1.15)
 
-    plt.tight_layout()
     handles, labels = [], []
-    axis=ax
+    axis = ax
     for h, l in zip(*axis.get_legend_handles_labels()):
         if l not in labels:  # Avoid duplicate entries
             handles.append(h)
             labels.append(l)
-    fig.legend(handles, labels, loc='center left', bbox_to_anchor=(1.01, 0.5), borderaxespad=0, frameon=False)
+
+    ax.legend(
+        handles, 
+        labels, 
+        loc='center left', 
+        bbox_to_anchor=(1.02, 0.5), 
+        borderaxespad=0, 
+        frameon=False,
+        fontsize=18 
+    )
+
+    plt.tight_layout()
+
     if save_fig:
-            fig.savefig(save_folder + "\Hydrodynamic_Coefficient_Errors.pdf", format='pdf', dpi=300, bbox_inches='tight')
+            if save_fig_label is None:
+                save_fig_label = "_"
+            fig.savefig(save_folder + f"\Hydrodynamic_Coefficient_Errors_{save_fig_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
             
 
 
@@ -617,7 +679,7 @@ def compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
     return power_errors
 
 def WEC_array_calculations(WEC_type,
-                           sep_dis_diameters,
+                           sep_dis,
                            N_rows,
                            sea_state_index,
                            list_of_methods,
@@ -627,7 +689,11 @@ def WEC_array_calculations(WEC_type,
                            show_WEC_mesh=False,
                            show_array_layout=False,
                            show_hydrodynamic_coefficients=False,
-                           show_hydrodynamic_coefficients_error=False):
+                           save_hydrodynamic_coefficients=False,
+                           show_hydrodynamic_coefficients_error=False,
+                           save_hydrodynamic_coefficients_error=False):
+
+    fig_label = WEC_type + f"_sep_dis_{sep_dis}_N_rows_{N_rows}_sea_state_{sea_state_index}"
 
     # Fixed parameters
     omegas = params.omegas # wave frequencies [rad/s]
@@ -651,11 +717,11 @@ def WEC_array_calculations(WEC_type,
     vert_mat = floatingbody.mesh.vertices
     radial_dis_list = []
     for i in range(len(vert_mat[:,0])):
-        vec = vert_mat[i,1:2]
+        vec = vert_mat[i,0:1]
         radial_dis_list.append(np.linalg.norm(vec))
     WEC_radius = np.max(radial_dis_list)
     WEC_diameter = 2*WEC_radius
-    sep_dis = sep_dis_diameters * WEC_diameter # [m]
+    sep_dis_diameters = sep_dis/WEC_diameter # [m]
 
     # Generate array layout
     if N_WECs is None:
@@ -669,7 +735,10 @@ def WEC_array_calculations(WEC_type,
                                         N_rows,
                                         floatingbody_list=floatingbody_list,
                                         show_plot=show_array_layout)
-    gamma_vec = np.zeros_like(X_vec)
+    if WEC_type=='RM5':
+        gamma_vec = np.pi/2*np.ones_like(X_vec)
+    else:
+        gamma_vec = np.zeros_like(X_vec)
 
     # MS settings
     truncation_order = M
@@ -739,18 +808,30 @@ def WEC_array_calculations(WEC_type,
         list_of_solvers.append(hydrodynamic_solver)
         list_of_results.append(results)
 
-    if show_hydrodynamic_coefficients:
+    if show_hydrodynamic_coefficients and not save_hydrodynamic_coefficients:
         plot_hydrodynamic_coefficients(list_of_methods,
-                                    list_of_hydrodynamic_coefficients)
+                                    list_of_hydrodynamic_coefficients,
+                                    save_figs=False)
+    if save_hydrodynamic_coefficients:
+        plot_hydrodynamic_coefficients(list_of_methods,
+                                            list_of_hydrodynamic_coefficients,
+                                            save_figs=True,
+                                            save_figs_label=fig_label)
 
     list_of_data = list_of_hydrodynamic_coefficients
     hydrodynamic_coefficient_errors = compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method)
 
-    if show_hydrodynamic_coefficients_error:
+    if show_hydrodynamic_coefficients_error and not save_hydrodynamic_coefficients_error:
         plot_hydrodynamic_coefficients_error(list_of_methods,
                                         ground_truth_method,
                                         hydrodynamic_coefficient_errors,
                                         save_fig=False)
+    if save_hydrodynamic_coefficients_error:
+            plot_hydrodynamic_coefficients_error(list_of_methods,
+                                            ground_truth_method,
+                                            hydrodynamic_coefficient_errors,
+                                            save_fig=True,
+                                            save_fig_label=fig_label)
 
     power_errors = compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
 
@@ -760,7 +841,7 @@ def WEC_array_calculations(WEC_type,
     max_theoretical_power = (rho*g**2)/(64*np.pi)*H_s**2*T_e
  
     
-    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis, list_of_results, max_theoretical_power
+    return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis_diameters, list_of_results, max_theoretical_power
 
 
 
