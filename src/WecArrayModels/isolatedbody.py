@@ -136,13 +136,13 @@ class IsolatedBody:
         n_mat = m_vals[None, :, None]     # (1, 2M+1, 1)
         diff_mat = m_mat - n_mat    # (2M+1, 2M+1, 1)
 
-        # Rotate diffraction transfer matrix
-        self.diffraction_transfer_matrix = np.exp(1j * gamma * diff_mat) * self.diffraction_transfer_matrix # element-wise product
+        # Rotate diffraction transfer matrix (should be +)
+        self.diffraction_transfer_matrix = np.exp(-1j * gamma * diff_mat) * self.diffraction_transfer_matrix # element-wise product
         
-        # Rotate force transfer matrix
-        self.force_transfer_matrix = np.exp(-1j * gamma * n_mat) * self.force_transfer_matrix
+        # Rotate force transfer matrix (should be -)
+        self.force_transfer_matrix = np.exp(1j * gamma * n_mat) * self.force_transfer_matrix
 
-        # Rotate radiated wave 
+        # Rotate radiated wave (should be -)
         self.radiated_wave_coefficients = np.exp(-1j * gamma * m_mat) * self.radiated_wave_coefficients
 
     def append_name_to_dofs(self):
@@ -443,7 +443,7 @@ class IsolatedBodySolver:
         z = z_grid
         point_coordinates = np.column_stack([x.ravel(), y.ravel(), z.ravel()])
 
-        # Complex conjugate since interaction thery uses e^(i omega t) convention but Captytaine used e^(-i omega t)!!!
+        # Complex conjugate since interaction theory uses e^(i omega t) convention but Captytaine used e^(-i omega t)!!!
         list_of_potentials = [cpt.BEMSolver().compute_potential(point_coordinates, res).reshape(N_theta,N_h).conj() for res in results]
         return list_of_potentials
     
