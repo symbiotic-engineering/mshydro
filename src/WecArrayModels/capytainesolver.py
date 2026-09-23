@@ -29,6 +29,18 @@ class CapytaineSolver:
                                           g=_default_environment_settings["g"]):
         with self.tracker.monitor("compute hydrodynamic coefficients"):
             orient_floatingbody_list = FloatingBodyFunctions.orient_floatingbodies(floatingbody_list, X_vec, Y_vec, gamma_vec)
+
+            # Need to remove any __ in dof names so Capytaine correctly adds dofs
+            for i, body in enumerate(orient_floatingbody_list):
+                new_dofs = {}
+                for dof_name, dof in body.dofs.items():
+                    # Remove any existing '__' prefix if present
+                    clean_name = dof_name.split("__")[-1] if "__" in dof_name else dof_name        
+                    # Assign unique name without any internal '__'
+                    new_dofs[f"body{i}_{clean_name}"] = dof
+                    
+                body.dofs = new_dofs
+                
             combinedfloatingbodies = cpt.FloatingBody.join_bodies(*orient_floatingbody_list)
             combined_dofs_keys = list(combinedfloatingbodies.dofs.keys())
             input_dict = {"omega":omegas,

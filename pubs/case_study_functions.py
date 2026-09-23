@@ -127,12 +127,16 @@ def compute_all_average_mechanical_powers(omegas,
     N_omega = len(omegas)
     P_bar_mat = np.zeros((Q,N_omega))
     
+    
     for n, omega in enumerate(omegas):
         a_n = a_vec[n]
         psi_n = psi_vec[n]
         A_mat = A_array[n,:,:].T
         B_mat = B_array[n,:,:].T
         f_hat_ex_vec = f_hat_ex_array[n,0,:]
+
+        A_mat = A_mat.reshape((Q, Q))
+        B_mat = B_mat.reshape((Q, Q))
 
         Z_mat = intrinsic_impedance(omega, M_mat, A_mat, B_mat, C_mat)
         Z_pto_mat = optimal_pto_impedance(Z_mat, A_iso, B_iso, M_mat, C_mat, omega_dominant, max_idx, controller)
@@ -521,6 +525,8 @@ def plot_hydrodynamic_coefficients(list_of_methods,
     if save_figs:
         if save_figs_label is None:
             save_figs_label = "_"
+        if 'BEM' in list_of_methods:
+            save_figs_label = save_figs_label+'_BEM_validation'
 
         fig_re.savefig(save_folder + f"\Real_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
         fig_im.savefig(save_folder + f"\Imag_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
@@ -597,10 +603,10 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
                                          hydrodynamic_coefficient_errors,
                                          save_fig=False,
                                          save_fig_label=None):
-    value_labels = ['Added Mass',
-                    'Radiation Damping',
-                    'Excitation Force (real)',
-                    'Excitation Force (imag)']
+    value_labels = ['Added\nMass',
+                    'Radiation\nDamping',
+                    'Excitation\nForce (real)',
+                    'Excitation\nForce (imag)']
     num_values = len(value_labels)
     num_methods = len(hydrodynamic_coefficient_errors)
 
@@ -608,7 +614,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
     total_group_width = 0.8    # Total width allocated for all bars at one x-location
     bar_width = total_group_width / num_methods
 
-    fig, ax = plt.subplots(figsize=(2.5*num_methods,5))
+    fig, ax = plt.subplots(figsize=(2.5*8,5))
     m = 0
     max_val = 0
     for index, method in enumerate(list_of_methods):
@@ -626,16 +632,17 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
                 linewidth=0.5
             )
             m += 1
-            ax.bar_label(rects, fmt='%.2f', padding=3, fontsize=10, rotation=0)
+            # ax.bar_label(rects, fmt='%.2f', padding=3, fontsize=10, rotation=0)
 
 
-    ax.set_ylabel('NRMSE', fontsize=18)
-
+    ax.set_ylabel('NRMSE', fontsize=24)
+    ax.set_yscale('symlog', linthresh=0.001)
+    ax.grid(axis='y', linestyle='-')
+    ax.set_axisbelow(True)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(value_labels, fontsize=18)
-
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.set_xticklabels(value_labels, fontsize=24)
+    ax.tick_params(axis='y', labelsize=18)
     ax.set_ylim(0, max_val*1.15)
 
     handles, labels = [], []
@@ -652,7 +659,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
         bbox_to_anchor=(1.02, 0.5), 
         borderaxespad=0, 
         frameon=False,
-        fontsize=18 
+        fontsize=20 
     )
 
     plt.tight_layout()
@@ -660,6 +667,8 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
     if save_fig:
             if save_fig_label is None:
                 save_fig_label = "_"
+            if 'BEM' in list_of_methods:
+                save_fig_label = save_fig_label+'_BEM_validation'
             fig.savefig(save_folder + f"\Hydrodynamic_Coefficient_Errors_{save_fig_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
             
 
@@ -736,7 +745,7 @@ def WEC_array_calculations(WEC_type,
                                         floatingbody_list=floatingbody_list,
                                         show_plot=show_array_layout)
     if WEC_type=='RM5':
-        gamma_vec = np.pi/2*np.ones_like(X_vec)
+        gamma_vec = np.pi/6*np.ones_like(X_vec)
     else:
         gamma_vec = np.zeros_like(X_vec)
 
