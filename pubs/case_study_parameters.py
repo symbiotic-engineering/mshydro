@@ -60,12 +60,13 @@ def get_convergence_params(WEC_type):
 
 
 # InteractionSolver settings
-IMS_max_order = int(1e4)
+IMS_max_order = int(1e2)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
-cut_off_distance = 2000 # distance that interactions are cut off [m]
+cut_off_distance = 500 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
+matrix_product_method='dense'
 
 # Standard methods
 NMS_settings = {'waveform':'cylindrical',
@@ -74,14 +75,17 @@ NMS_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
+
 IMS_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'iterative',
                 'maximum_scattering_order':IMS_max_order,
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
 
 # Uncoupled approximation
 UA_settings = {'waveform':'cylindrical',
@@ -90,7 +94,8 @@ UA_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':1e-3,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
 
 # Point absorber approximation
 PAA_settings = {'waveform':'cylindrical',
@@ -99,7 +104,8 @@ PAA_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
 
 # Plane wave methods
 NMS_PWA_settings = {'waveform':'plane',
@@ -108,7 +114,8 @@ NMS_PWA_settings = {'waveform':'plane',
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
 
 # Cut-off methods
 NMS_IDCA_settings = {'waveform':'cylindrical',
@@ -117,7 +124,8 @@ NMS_IDCA_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':cut_off_distance,
                 'percent_decay_before_cut_off':cut_off_perc,
-                'MBE_max_order':None}
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method}
 
 # Many body expansion methods
 NMS_MBEA_settings = {'waveform':'cylindrical',
@@ -126,7 +134,8 @@ NMS_MBEA_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
-                'MBE_max_order':MBE_max_order}
+                'MBE_max_order':MBE_max_order,
+                'matrix_product_method':matrix_product_method}
 
 NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
@@ -134,7 +143,8 @@ NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
                 'percent_convergence_between_iterations':None,
                 'cut_off_distance':cut_off_distance,
                 'percent_decay_before_cut_off':cut_off_perc,
-                'MBE_max_order':MBE_max_order}
+                'MBE_max_order':MBE_max_order,
+                'matrix_product_method':matrix_product_method}
 
 InteractionSolver_settings = {'UA':UA_settings,
                               'NMS':NMS_settings,

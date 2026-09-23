@@ -37,11 +37,11 @@ color_list = [colors["deep_purple"],
               colors["bright_green"]]
 
 plot_info_per_method = {'BEM':{'marker':'o','color':colors['midnight_navy']},
-                        'NMS':{'marker':'s','color':colors['royal_blue']},
-                        'IMS':{'marker':'D','color':colors['vivid_orange']},
+                        'NMS':{'marker':'s','color':colors['vivid_orange']},
+                        'IMS':{'marker':'D','color':colors['royal_blue']},
                         'PAA':{'marker':'^','color':colors['crimson_red']},
                         'NMS+PWA':{'marker':'v','color':colors['cyan_teal']},
-                        'NMS+IDCA':{'marker':'<','color':colors['burnt_orange']},
+                        'NMS+IDCA':{'marker':'<','color':colors['soft_yellow']},
                         'NMS+MBEA':{'marker':'>','color':colors['lavender']},
                         'NMS+MBEA+IDCA':{'marker':'*','color':colors['hot_pink']},
                         'UA':{'marker':'x','color':colors['bright_green']}

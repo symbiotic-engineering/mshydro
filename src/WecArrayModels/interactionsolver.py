@@ -103,7 +103,7 @@ class InteractionSolver:
                        B=T_eff,
                        A_mask=D_eff_mask,
                        B_mask=T_eff_mask,
-                       method="structured sparse")
+                       method=self.matrix_product_method)
         
         a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_size)-D_times_T),
                                                   b=(D_eff@a_A_eff),
@@ -135,8 +135,9 @@ class InteractionSolver:
                                B=T_eff,
                                A_mask=D_eff_mask,
                                B_mask=T_eff_mask,
-                               method="structured sparse")          
-
+                               method=self.matrix_product_method)    
+              
+        eps = 1e-14  # Absolute threshold for numerical zero
         for s in range(max_s):
             if s==0:
                 a_D_eff_all_orders[:,0] = D_eff @ a_A_eff 
@@ -147,7 +148,14 @@ class InteractionSolver:
 
                 num=np.linalg.norm(a_D_eff_all_orders[:,s])
                 den=np.linalg.norm(a_D_eff)
-                c = 100 * np.linalg.norm(a_D_eff_all_orders[:,s])/np.linalg.norm(a_D_eff)
+
+                if num < eps:
+                    break
+
+                if den < eps:
+                    break
+
+                c = 100 * num/den
 
                 if c < perc_conv:
                     break

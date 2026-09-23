@@ -778,6 +778,7 @@ def WEC_array_calculations(WEC_type,
             cut_off_distance=MS_params['cut_off_distance']
             percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
             MBE_max_order=MS_params['MBE_max_order']
+            matrix_product_method=MS_params['matrix_product_method']
 
             hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
                                         multiple_scattering_method=multiple_scattering_method,
@@ -790,6 +791,7 @@ def WEC_array_calculations(WEC_type,
                                         N_beta=N_beta,
                                         N_theta=N_theta,
                                         N_h=N_h,
+                                        matrix_product_method=matrix_product_method,
                                         use_saved_isolatedbodies=True,
                                         save_isolatedbodies=False,
                                         z_axisymmetry=False,

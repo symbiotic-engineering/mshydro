@@ -9,7 +9,7 @@ from .defaultvalues import (_default_environment_settings,
                             _default_isolated_body_solver_settings,
                             _default_interaction_solver_settings,
                             _default_matrix_settings)
-
+import scipy.sparse as sp
 
 
 class MatrixOperations:
@@ -185,11 +185,47 @@ class MatrixOperations:
         return A
 
 
-def precompute_sparsity_pairs(A_mask, B_mask):
-    active_pairs = A_mask[:, None, :] & B_mask.T[None, :, :]
-    rows, cols, inner = np.where(active_pairs)
+# def precompute_sparsity_pairs(A_mask, B_mask):
+#     active_pairs = A_mask[:, None, :] & B_mask.T[None, :, :]
+#     rows, cols, inner = np.where(active_pairs)
     
-    pairs = np.column_stack((rows, cols, inner)).astype(np.int32)
+#     pairs = np.column_stack((rows, cols, inner)).astype(np.int32)
+#     return pairs
+
+def precompute_sparsity_pairs(A_mask, B_mask):
+    """
+    Finds active (row, col, inner) multiplication pairs without 
+    allocating an O(N^3) dense 3D tensor.
+    """
+    # 1. Convert 2D boolean masks to SciPy sparse structures
+    A_sp = sp.csr_matrix(A_mask)
+    B_sp = sp.csc_matrix(B_mask)
+
+    # 2. Extract COO coordinates from A
+    A_coo = A_sp.tocoo()
+
+    rows_list, cols_list, inner_list = [], [], []
+
+    # Iterate ONLY over active non-zero elements of A (O(nnz_A))
+    for r, k in zip(A_coo.row, A_coo.col):
+        # Retrieve column indices 'c' in B where B[k, c] is True
+        c_indices = B_sp.getrow(k).indices
+        if len(c_indices) > 0:
+            n_matches = len(c_indices)
+            rows_list.append(np.full(n_matches, r, dtype=np.int32))
+            inner_list.append(np.full(n_matches, k, dtype=np.int32))
+            cols_list.append(c_indices.astype(np.int32))
+
+    if not rows_list:
+        return np.empty((0, 3), dtype=np.int32)
+
+    # 3. Combine into a single int32 array (no intermediate int64 allocations)
+    pairs = np.column_stack((
+        np.concatenate(rows_list),
+        np.concatenate(cols_list),
+        np.concatenate(inner_list)
+    )).astype(np.int32)
+
     return pairs
 
 
