@@ -65,7 +65,7 @@ IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
 cut_off_distance = 500 # distance that interactions are cut off [m]
-MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
+MBE_max_order = 3 # maximum number of bodies modeled at once for MBE
 matrix_product_method='dense'
 
 # Standard methods
@@ -127,6 +127,16 @@ NMS_IDCA_settings = {'waveform':'cylindrical',
                 'MBE_max_order':None,
                 'matrix_product_method':matrix_product_method}
 
+NMS_IDCA_GMRES_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':cut_off_distance,
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method,
+                'linear_solve_method':'GMRES'}
+
 # Many body expansion methods
 NMS_MBEA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
@@ -135,6 +145,15 @@ NMS_MBEA_settings = {'waveform':'cylindrical',
                 'cut_off_distance':None,
                 'percent_decay_before_cut_off':None,
                 'MBE_max_order':MBE_max_order,
+                'matrix_product_method':matrix_product_method}
+
+NMS_MBEA_3_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':None,
+                'percent_decay_before_cut_off':None,
+                'MBE_max_order':3,
                 'matrix_product_method':matrix_product_method}
 
 NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
@@ -146,13 +165,27 @@ NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
                 'MBE_max_order':MBE_max_order,
                 'matrix_product_method':matrix_product_method}
 
+NMS_MBEA_IDCA_GMRES_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':cut_off_distance,
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':MBE_max_order,
+                'matrix_product_method':matrix_product_method,
+                'linear_solve_method':'GMRES'}
+
 InteractionSolver_settings = {'UA':UA_settings,
                               'NMS':NMS_settings,
                               'IMS':IMS_settings,
                               'PAA':PAA_settings,
                               'NMS+PWA':NMS_PWA_settings,
                               'NMS+IDCA':NMS_IDCA_settings,
+                              'NMS+IDCA (LU)':NMS_IDCA_settings,
+                              'NMS+IDCA (GMRES)':NMS_IDCA_GMRES_settings,
                               'NMS+MBEA':NMS_MBEA_settings,
+                              'NMS+MBEA ($N_\mathrm{b}=2$)':NMS_MBEA_settings,
+                              'NMS+MBEA ($N_\mathrm{b}=3$)':NMS_MBEA_3_settings,
                               'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings}
 
 

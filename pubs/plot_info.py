@@ -39,11 +39,15 @@ color_list = [colors["deep_purple"],
 plot_info_per_method = {'BEM':{'marker':'o','color':colors['midnight_navy']},
                         'NMS':{'marker':'s','color':colors['vivid_orange']},
                         'IMS':{'marker':'D','color':colors['royal_blue']},
-                        'PAA':{'marker':'^','color':colors['crimson_red']},
+                        'PAA':{'marker':'^','color':colors['bright_green']},
                         'NMS+PWA':{'marker':'v','color':colors['cyan_teal']},
-                        'NMS+IDCA':{'marker':'<','color':colors['soft_yellow']},
+                        'NMS+IDCA':{'marker':'<','color':colors['burnt_orange']},
+                        'NMS+IDCA (LU)':{'marker':'<','color':colors['burnt_orange']},
+                        'NMS+IDCA (GMRES)':{'marker':'h','color':colors['blue']},
                         'NMS+MBEA':{'marker':'>','color':colors['lavender']},
+                        'NMS+MBEA ($N_\mathrm{b}=2$)':{'marker':'>','color':colors['lavender']},
+                        'NMS+MBEA ($N_\mathrm{b}=3$)':{'marker':'>','color':colors['green']},
                         'NMS+MBEA+IDCA':{'marker':'*','color':colors['hot_pink']},
-                        'UA':{'marker':'x','color':colors['bright_green']}
+                        'UA':{'marker':'p','color':colors['crimson_red']}
                         }
 
