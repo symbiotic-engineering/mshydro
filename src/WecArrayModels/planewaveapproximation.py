@@ -71,7 +71,6 @@ class PlaneWaveApproximation:
         N = len(X)
         N_omega = len(k_0_vec)
         R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1),N_omega), dtype=np.complex128)
-        R_k_times_D_k_P_mat_mask = np.zeros_like(R_k_times_D_k_P_mat, dtype=bool)
 
         for ii in range(len(k_0_vec)):
             i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case
@@ -80,7 +79,7 @@ class PlaneWaveApproximation:
             alpha_ki_mat = alpha_ij_mat
             for i in range(N):
                 if i!=k:
-                    D_i = D_global[(2*M+1)*i:(2*M+1)*(i+1),(2*M+1)*i:(2*M+1)*(i+1),ii]
+                    D_i = D_global[i, 0, :, :, ii]
 
                     # Compute or get specified cutoff distance
                     if percent_decay is not None:
@@ -97,7 +96,6 @@ class PlaneWaveApproximation:
                         d_ki_vec = np.zeros(2*M+1) 
 
                     R_k_times_D_k_P_mat[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1),ii] = d_ki_vec
-                    R_k_times_D_k_P_mat_mask[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1),ii] = np.ones_like(d_ki_vec,dtype=bool)
                     i_ex_k += 1
 
-        return R_k_times_D_k_P_mat, R_k_times_D_k_P_mat_mask
+        return R_k_times_D_k_P_mat

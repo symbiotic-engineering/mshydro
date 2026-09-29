@@ -252,8 +252,9 @@ class GlobalData:
                     name_dof_list.append((isolatedbody_rad.name, radiating_dof))
                     local_radiated_wave_coefficient = isolatedbody_rad.radiated_wave_coefficients[:,j,k]
                     for i_inf, isolatedbody_inf in enumerate(self.isolatedbody_list): # influenced WEC    
-                        if i_rad != i_inf: # otherwise, column of zero                    
-                            global_radiated_wave_coefficients[i_inf*(2*M+1):(i_inf+1)*(2*M+1), j, k] = global_T_matrix[(2*M+1)*i_inf:(2*M+1)*(i_inf+1), (2*M+1)*i_rad:(2*M+1)*(i_rad+1), k] @ local_radiated_wave_coefficient
+                        if i_rad != i_inf: # otherwise, column of zero  
+                            global_radiated_wave_coefficients[i_inf*(2*M+1):(i_inf+1)*(2*M+1), j, k] = global_T_matrix[i_inf, i_rad, :, :, k] @ local_radiated_wave_coefficient                  
+                            # global_radiated_wave_coefficients[i_inf*(2*M+1):(i_inf+1)*(2*M+1), j, k] = global_T_matrix[(2*M+1)*i_inf:(2*M+1)*(i_inf+1), (2*M+1)*i_rad:(2*M+1)*(i_rad+1), k] @ local_radiated_wave_coefficient
             all_global_ambient_radiated_wave_coefficients.append(global_radiated_wave_coefficients)
         self.a_A_R_global = all_global_ambient_radiated_wave_coefficients
     
@@ -352,10 +353,8 @@ class GlobalData:
                             wavenumber=wavenumber,                                                                
                             dof_list=self.influenced_dofs,
                             G_global=self.G_global[:,:,k],
-                            T_global=self.T_global[:,:,k],
-                            D_global=self.D_global[:,:,k],
-                            T_global_mask=self.T_global_mask[:,:,k],
-                            D_global_mask=self.D_global_mask[:,:,k],
+                            T_global=self.T_global[:,:,:,:,k],
+                            D_global=self.D_global[:,:,:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=num_bodies,
@@ -371,9 +370,7 @@ class GlobalData:
                             dof_list=self.influenced_dofs,
                             G_global=self.G_global[:,:,k],
                             E_global=self.E_global, # independent of frequency
-                            D_P_global=self.D_P_global[:,:,k],
-                            E_global_mask=self.E_global_mask, # independent of frequency
-                            D_P_global_mask=self.D_P_global_mask[:,:,k],
+                            D_P_global=self.D_P_global[:,:,:,:,k],
                             a_A_I_global=self.a_A_I_global[:,k,i],
                             beta=beta,
                             num_bodies=num_bodies,
@@ -391,10 +388,8 @@ class GlobalData:
                                 wavenumber=wavenumber,                                                                
                                 dof_list=self.influenced_dofs,
                                 G_global=self.G_global[:,:,k],
-                                T_global=self.T_global[:,:,k],
-                                D_global=self.D_global[:,:,k],
-                                T_global_mask=self.T_global_mask[:,:,k],
-                                D_global_mask=self.D_global_mask[:,:,k],
+                                T_global=self.T_global[:,:,:,:,k],
+                                D_global=self.D_global[:,:,:,:,k],
                                 a_A_R_global=self.a_A_R_global[b][:,j,k],
                                 added_mass=self.A_global[b][:,j,k],
                                 radiation_damping=self.B_global[b][:,j,k],
@@ -412,9 +407,7 @@ class GlobalData:
                             dof_list=self.influenced_dofs,
                             G_global=self.G_global[:,:,k],
                             E_global=self.E_global, # independent of frequency
-                            D_P_global=self.D_P_global[:,:,k],
-                            E_global_mask=self.E_global_mask, # independent of frequency
-                            D_P_global_mask=self.D_P_global_mask[:,:,k],
+                            D_P_global=self.D_P_global[:,:,:,:,k],
                             a_A_R_global=self.a_A_R_global[b][:,j,k],
                             added_mass=self.A_global[b][:,j,k],
                             radiation_damping=self.B_global[b][:,j,k],

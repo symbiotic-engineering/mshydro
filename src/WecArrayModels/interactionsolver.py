@@ -1,6 +1,7 @@
 import numpy as np
 import xarray as xr
 import pandas as pd
+import scipy as sp
 import joblib # type: ignore
 from .defaultvalues import (_default_environment_settings,
                             _default_isolated_body_solver_settings,
@@ -87,6 +88,7 @@ class InteractionSolver:
     @property
     def runtimes(self):
         return self.tracker.runtimes
+    
 
     def NMS_solver(self,
                    D_eff,
@@ -97,7 +99,7 @@ class InteractionSolver:
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
-        D_size = D_eff.shape()[0]
+
         D_times_T = MatrixOperations().matrix_product(
                        A=D_eff,
                        B=T_eff,
@@ -106,11 +108,12 @@ class InteractionSolver:
                        method=self.matrix_product_method)
         
         # Must reshape into 2D matrix
-        # (N, N, K, K) -> (N, K, N, K) -> (N*K, N*K)
-        D_times_T = D_times_T.transpose(0, 2, 1, 3).reshape(D_size, D_size)
-        
-        a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_size)-D_times_T),
-                                                  b=(D_eff@a_A_eff),
+        D_times_T_mat = InteractionSolver.D_times_T_array_to_mat(D_times_T)
+        D_eff_mat = InteractionSolver.D_array_to_mat(D_eff)   
+
+        # Solve
+        a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_times_T_mat.shape[0])-D_times_T_mat),
+                                                  b=(D_eff_mat@a_A_eff),
                                                   method=self.linear_solve_method,
                                                   atol=self.linear_solve_atol,
                                                   use_last_output=self.linear_solve_use_last_output,
@@ -126,13 +129,9 @@ class InteractionSolver:
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
-        D_size = D_eff.shape()[0]
-        a_I_len = len(a_A_eff)
-        max_s = self.maximum_scattering_order
-        perc_conv = self.percent_convergence_between_iterations
 
-        # Note, this is not cumulative
-        a_D_eff_all_orders = np.zeros((D_size,max_s), dtype=np.complex128)  
+        max_s = self.maximum_scattering_order
+        perc_conv = self.percent_convergence_between_iterations  
 
         D_times_T = MatrixOperations().matrix_product(
                         A=D_eff,
@@ -140,18 +139,21 @@ class InteractionSolver:
                         A_mask=D_eff_mask,
                         B_mask=T_eff_mask,
                         method=self.matrix_product_method)
-        
+
         # Must reshape into 2D matrix
-        # (N, N, K, K) -> (N, K, N, K) -> (N*K, N*K)
-        D_times_T = D_times_T.transpose(0, 2, 1, 3).reshape(D_size, D_size)   
+        D_times_T_mat = InteractionSolver.D_times_T_array_to_mat(D_times_T)
+        D_eff_mat = InteractionSolver.D_array_to_mat(D_eff) 
+
+        # Note, this is not cumulative
+        a_D_eff_all_orders = np.zeros((D_times_T_mat.shape[0],max_s), dtype=np.complex128)
               
-        eps = 1e-14  # Absolute threshold for numerical zero
+        eps = 1e-14  # Absolute threshold for numerical zero (avoid divisions with zero)
         for s in range(max_s):
             if s==0:
-                a_D_eff_all_orders[:,0] = D_eff @ a_A_eff 
+                a_D_eff_all_orders[:,0] = D_eff_mat @ a_A_eff 
                 a_D_eff = a_D_eff_all_orders[:,0] # Note, a_D_eff is cumulative 
             else:  
-                a_D_eff_all_orders[:,s] = D_times_T @ a_D_eff_all_orders[:,s-1] 
+                a_D_eff_all_orders[:,s] = D_times_T_mat @ a_D_eff_all_orders[:,s-1] 
                 a_D_eff += a_D_eff_all_orders[:,s]
 
                 num=np.linalg.norm(a_D_eff_all_orders[:,s])
@@ -196,12 +198,14 @@ class InteractionSolver:
     
     
     def compute_force_from_cylindrical_waves(self, a_A_global, a_D_global, T_global, G_global):
-        a_I_global = T_global @ a_D_global
+        T_mat = InteractionSolver.T_global_array_to_mat(T_global)
+        a_I_global = T_mat @ a_D_global
         force = G_global @ (a_A_global + a_I_global)
         return force
     
     def compute_force_from_plane_waves(self, a_A_global, a_P_global, E_global, G_global):
-        a_I_global = E_global @ a_P_global
+        E_mat = InteractionSolver.E_global_array_to_mat(E_global)
+        a_I_global = E_mat @ a_P_global
         force = G_global @ (a_A_global + a_I_global)
         return force 
 
@@ -757,6 +761,50 @@ class InteractionSolver:
                                                                                     rho=rho,
                                                                                     g=g)      
 
-        return hydrodynamic_coefficients, globaldata, results      
+        return hydrodynamic_coefficients, globaldata, results   
+
+    @staticmethod
+    def D_times_T_array_to_mat(D_times_T):
+        # Must reshape into 2D matrix
+        N = D_times_T.shape[0]
+        K_eff = D_times_T.shape[2] # either 2M+1 (cylindrical waves) or N-1 (plane waves)
+        
+        # (N, N, K_eff, K_eff) -> (N, K, N, K_eff) -> (N*K_eff, N*K_eff)
+        D_times_T_mat = D_times_T.transpose(0, 2, 1, 3).reshape(N*K_eff, N*K_eff) 
+        return D_times_T_mat 
+     
+    @staticmethod
+    def D_array_to_mat(D_eff):
+        # Case 1: (N, 1, 2M+1, 2M+1) -> Block Diagonal Matrix
+        # Total matrix shape: (N * (2M+1), N * (2M+1))
+        if D_eff.shape[1] == 1:
+            # Block diagonal construction via block_diag
+            blocks = [D_eff[i, 0, :, :] for i in range(D_eff.shape[0])]
+            D_eff_mat = sp.linalg.block_diag(*blocks)
+
+        # Case 2: (N, N, N-1, 2M+1) -> General 2D block structure
+        # Reshape rows and columns into 2D: (N * (N - 1), N * (2M + 1))
+        elif D_eff.shape[1] == D_eff.shape[0]:
+            N, _, K_row, K_col = D_eff.shape
+            D_eff_mat = D_eff.transpose(0, 2, 1, 3).reshape(N * K_row, N * K_col)
+
+        return D_eff_mat
+
+    @staticmethod
+    def T_global_array_to_mat(T_global):
+        # Shape: (N, N, 2M+1, 2M+1)
+        N, _, K, _ = T_global.shape
+        T_mat = T_global.transpose(0, 2, 1, 3).reshape(N*K, N*K)
+        return T_mat
+
+    @staticmethod
+    def E_global_array_to_mat(E_global):
+        # Shape: (1, N, 2M+1, N-1)
+        blocks = [E_global[0, i, :, :] for i in range(E_global.shape[1])]
+        E_mat = sp.linalg.block_diag(*blocks) 
+        return E_mat
+
+
+    
 
      
