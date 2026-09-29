@@ -97,13 +97,17 @@ class InteractionSolver:
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
-        D_size = len(D_eff[:,0])
+        D_size = D_eff.shape()[0]
         D_times_T = MatrixOperations().matrix_product(
                        A=D_eff,
                        B=T_eff,
                        A_mask=D_eff_mask,
                        B_mask=T_eff_mask,
                        method=self.matrix_product_method)
+        
+        # Must reshape into 2D matrix
+        # (N, N, K, K) -> (N, K, N, K) -> (N*K, N*K)
+        D_times_T = D_times_T.transpose(0, 2, 1, 3).reshape(D_size, D_size)
         
         a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_size)-D_times_T),
                                                   b=(D_eff@a_A_eff),
@@ -122,7 +126,7 @@ class InteractionSolver:
         # D_eff = D_global or D_P_global
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
-        D_size = len(D_eff[:,0])
+        D_size = D_eff.shape()[0]
         a_I_len = len(a_A_eff)
         max_s = self.maximum_scattering_order
         perc_conv = self.percent_convergence_between_iterations
@@ -131,11 +135,15 @@ class InteractionSolver:
         a_D_eff_all_orders = np.zeros((D_size,max_s), dtype=np.complex128)  
 
         D_times_T = MatrixOperations().matrix_product(
-                               A=D_eff,
-                               B=T_eff,
-                               A_mask=D_eff_mask,
-                               B_mask=T_eff_mask,
-                               method=self.matrix_product_method)    
+                        A=D_eff,
+                        B=T_eff,
+                        A_mask=D_eff_mask,
+                        B_mask=T_eff_mask,
+                        method=self.matrix_product_method)
+        
+        # Must reshape into 2D matrix
+        # (N, N, K, K) -> (N, K, N, K) -> (N*K, N*K)
+        D_times_T = D_times_T.transpose(0, 2, 1, 3).reshape(D_size, D_size)   
               
         eps = 1e-14  # Absolute threshold for numerical zero
         for s in range(max_s):

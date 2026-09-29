@@ -125,6 +125,7 @@ class MatrixOperations:
                 if save_input_and_output:
                     self.last_matrix_product_input=(A, B, method)
                     self.last_matrix_product_output = C
+        
         return C
     
     

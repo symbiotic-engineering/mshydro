@@ -42,12 +42,11 @@ class PlaneWaveApproximation:
     
     @staticmethod
     def get_E_global(N, M, alpha_ij_mat):
-        E_global_mat = np.zeros((N*(2*M+1),N*(N-1)), dtype=np.complex128)
-        E_global_mat_mask = np.zeros_like(E_global_mat, dtype=bool)
+        K = 2*M+1
+        E_global_mat = np.zeros((1,N,K,N-1), dtype=np.complex128)
         for i in range(N):
-            E_global_mat[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)] = PlaneWaveApproximation.E_i(i, N, M, alpha_ij_mat)
-            E_global_mat_mask[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)] = np.ones_like(E_global_mat[(2*M+1)*i:(2*M+1)*(i+1),(N-1)*i:(N-1)*(i+1)], dtype=bool)
-        return E_global_mat, E_global_mat_mask
+            E_global_mat[0,i,:,:] = PlaneWaveApproximation.E_i(i, N, M, alpha_ij_mat)
+        return E_global_mat
     
     @staticmethod
     def h_ki(k_0, M, L_ki, alpha_ki):
