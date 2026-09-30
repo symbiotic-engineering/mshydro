@@ -763,6 +763,7 @@ def WEC_array_calculations(WEC_type,
     list_of_results = []
 
     for method in list_of_methods:
+        print(method)
 
         if method == "BEM":
             # Use Capytaine
@@ -779,6 +780,7 @@ def WEC_array_calculations(WEC_type,
             percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
             MBE_max_order=MS_params['MBE_max_order']
             matrix_product_method=MS_params['matrix_product_method']
+            linear_solve_method=MS_params['linear_solve_method']
 
             hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
                                         multiple_scattering_method=multiple_scattering_method,
@@ -792,6 +794,7 @@ def WEC_array_calculations(WEC_type,
                                         N_theta=N_theta,
                                         N_h=N_h,
                                         matrix_product_method=matrix_product_method,
+                                        linear_solve_method=linear_solve_method,
                                         use_saved_isolatedbodies=True,
                                         save_isolatedbodies=False,
                                         z_axisymmetry=False,
@@ -855,7 +858,115 @@ def WEC_array_calculations(WEC_type,
     return list_of_hydrodynamic_coefficients, list_of_P_bar_mat, list_of_p_bar_total, list_of_solvers, hydrodynamic_coefficient_errors, power_errors, sep_dis_diameters, list_of_results, max_theoretical_power
 
 
+def compute_hydrodynamic_coefficients_only(WEC_type,
+                           sep_dis,
+                           N_rows,
+                           sea_state_index,
+                           list_of_methods,
+                           N_WECs=None,
+                           show_WEC_mesh=False,
+                           show_array_layout=False):
 
+    fig_label = WEC_type + f"_sep_dis_{sep_dis}_N_rows_{N_rows}_sea_state_{sea_state_index}"
+
+    # Fixed parameters
+    omegas = params.omegas # wave frequencies [rad/s]
+    betas = params.betas # wave directions [rad]
+    water_depth = params.h # sea depth [m]
+    rho = params.rho # fluid density [kg/m^3]
+    g = params.g # acceleration due to gravity [m/s^2]
+
+    # set params that depend on WEC type
+    WEC_floatingbody, mesh_size_factor, N_th, N_beta, M = params.get_convergence_params(WEC_type)
+
+    # set H_s and T_p
+    sea_state_parameters = params.sea_states[sea_state_index]
+
+    # Generate FloatingBody object
+    floatingbody = WEC_floatingbody(mesh_size_factor=mesh_size_factor, rho=rho, g=g)
+    if show_WEC_mesh:
+        floatingbody.show_matplotlib()
+
+    # Set seperation distance in meters
+    vert_mat = floatingbody.mesh.vertices
+    radial_dis_list = []
+    for i in range(len(vert_mat[:,0])):
+        vec = vert_mat[i,0:1]
+        radial_dis_list.append(np.linalg.norm(vec))
+    WEC_radius = np.max(radial_dis_list)
+    WEC_diameter = 2*WEC_radius
+    sep_dis_diameters = sep_dis/WEC_diameter # [m]
+
+    # Generate array layout
+    if N_WECs is None:
+        N_WECs = int(N_rows**2)
+    floatingbody_list = []
+    for i in range(N_WECs):
+        floatingbody_list.append(floatingbody.copy(name=f"floatingbody{i}"))
+
+    X_vec, Y_vec = generate_grid(sep_dis,
+                                        N_WECs,
+                                        N_rows,
+                                        floatingbody_list=floatingbody_list,
+                                        show_plot=show_array_layout)
+    if WEC_type=='RM5':
+        gamma_vec = np.pi/2*np.ones_like(X_vec)
+    else:
+        gamma_vec = np.zeros_like(X_vec)
+
+    # MS settings
+    truncation_order = M
+    N_beta = N_beta
+    N_theta = N_th
+    N_h = N_th
+
+    # Lists of data, where each element is associated with a method
+    list_of_hydrodynamic_coefficients = []
+    list_of_solvers =[]
+    list_of_results = []
+
+    for method in list_of_methods:
+
+        if method == "BEM":
+            # Use Capytaine
+            hydrodynamic_solver = wam.CapytaineSolver()
+        else:
+            # Use multiple scattering
+            MS_params = params.InteractionSolver_settings[method]
+
+            waveform=MS_params['waveform']
+            multiple_scattering_method=MS_params['multiple_scattering_method']
+            maximum_scattering_order=MS_params['maximum_scattering_order']
+            percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
+            cut_off_distance=MS_params['cut_off_distance']
+            percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
+            MBE_max_order=MS_params['MBE_max_order']
+            matrix_product_method=MS_params['matrix_product_method']
+
+            hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
+                                        multiple_scattering_method=multiple_scattering_method,
+                                        maximum_scattering_order=maximum_scattering_order,
+                                        percent_convergence_between_iterations=percent_convergence_between_iterations,
+                                        cut_off_distance=cut_off_distance,
+                                        percent_decay_before_cut_off=percent_decay_before_cut_off,
+                                        truncation_order=truncation_order,
+                                        MBE_max_order=MBE_max_order,
+                                        N_beta=N_beta,
+                                        N_theta=N_theta,
+                                        N_h=N_h,
+                                        matrix_product_method=matrix_product_method,
+                                        use_saved_isolatedbodies=True,
+                                        save_isolatedbodies=False,
+                                        z_axisymmetry=False,
+                                        n_jobs=1,
+                                        n_threads=None)
+        
+        hydrodynamic_coefficients, globaldata, results = hydrodynamic_solver.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=water_depth, rho=rho, g=g)
+        list_of_hydrodynamic_coefficients.append(hydrodynamic_coefficients)
+        list_of_solvers.append(globaldata)
+        list_of_results.append(results)
+        
+    return list_of_hydrodynamic_coefficients, list_of_solvers, list_of_results
 
 
 # def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):

@@ -54,6 +54,7 @@ class InteractionSolver:
                         use_saved_isolatedbodies=_default_isolated_body_solver_settings["use_saved_isolatedbodies"],
                         save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"],
                         z_axisymmetry=_default_isolated_body_solver_settings["z_axisymmetry"],
+                        mat_ops=MatrixOperations(),
                         n_jobs=_default_isolated_body_solver_settings["n_jobs"],
                         n_threads=_default_isolated_body_solver_settings["n_threads"],
                         tracker=None):
@@ -81,6 +82,7 @@ class InteractionSolver:
         self.use_saved_isolatedbodies=use_saved_isolatedbodies
         self.save_isolatedbodies=save_isolatedbodies
         self.z_axisymmetry=z_axisymmetry
+        self.mat_ops=mat_ops
         self.n_jobs=n_jobs
         self.n_threads=n_threads
         self.tracker = tracker or RuntimeTracker()
@@ -100,7 +102,7 @@ class InteractionSolver:
         # T_eff = T_global or E_global
         # a_A_eff = a_A_I_global or a_A_R_global
 
-        D_times_T = MatrixOperations().matrix_product(
+        D_times_T = self.mat_ops.matrix_product(
                        A=D_eff,
                        B=T_eff,
                        A_mask=D_eff_mask,
@@ -112,8 +114,8 @@ class InteractionSolver:
         D_eff_mat = InteractionSolver.D_array_to_mat(D_eff)   
 
         # Solve
-        a_D_eff = MatrixOperations().linear_solve(A=(np.eye(D_times_T_mat.shape[0])-D_times_T_mat),
-                                                  b=(D_eff_mat@a_A_eff),
+        a_D_eff = self.mat_ops.linear_solve(A=np.eye(D_times_T_mat.shape[0])-D_times_T_mat,
+                                                  b=D_eff_mat@a_A_eff,
                                                   method=self.linear_solve_method,
                                                   atol=self.linear_solve_atol,
                                                   use_last_output=self.linear_solve_use_last_output,
@@ -133,7 +135,7 @@ class InteractionSolver:
         max_s = self.maximum_scattering_order
         perc_conv = self.percent_convergence_between_iterations  
 
-        D_times_T = MatrixOperations().matrix_product(
+        D_times_T = self.mat_ops.matrix_product(
                         A=D_eff,
                         B=T_eff,
                         A_mask=D_eff_mask,

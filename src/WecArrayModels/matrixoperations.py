@@ -31,7 +31,7 @@ class MatrixOperations:
                      use_last_output=_default_matrix_settings["linear_solve_use_last_output"],
                      save_input_and_output=_default_matrix_settings["linear_solve_save_input_and_output"]):
         if method=="LU": # only for square A matrices
-            if self.last_linear_solve_input==(A, method) and use_last_output:
+            if is_same_input(self.last_linear_solve_input, (A, method)) and use_last_output:
                 LU_factored_A = self.last_linear_solve_output
             else:
                 lu, piv = lu_factor(A)
@@ -41,7 +41,7 @@ class MatrixOperations:
                     self.last_linear_solve_output=LU_factored_A
             return lu_solve(LU_factored_A, b)
         elif method=="pseudo_inverse":
-            if self.last_linear_solve_input==(A, method) and use_last_output:
+            if is_same_input(self.last_linear_solve_input, (A, method)) and use_last_output:
                 A_pinv = self.last_linear_solve_output
             else:
                 A_pinv = np.linalg.pinv(A)
@@ -50,16 +50,20 @@ class MatrixOperations:
                     self.last_linear_solve_output=A_pinv
             return A_pinv @ b
         elif method=="GMRES":
-            if self.last_linear_solve_input==(A, method, atol) and use_last_output:
+            if is_same_input(self.last_linear_solve_input, (A, b, method, atol)) and use_last_output:
                 x = self.last_linear_solve_output
             else:
                 x, info = ssl.gmres(A, b, atol=atol)
+                if info > 0:
+                    raise RuntimeError(f"GMRES failed to converge after {info} iterations.")
+                elif info < 0:
+                    raise ValueError(f"GMRES failed due to illegal input or parameter (info={info}).")
                 if save_input_and_output:
-                    self.last_linear_solve_input=(A, method, atol)
+                    self.last_linear_solve_input=(A, b, method, atol)
                     self.last_linear_solve_output=x
             return x
         elif method=="QR":
-            if self.last_linear_solve_input==(A, method) and use_last_output:
+            if is_same_input(self.last_linear_solve_input, (A, method)) and use_last_output:
                 Q, R = self.last_linear_solve_output
             else:
                 Q, R = qr(A, mode='economic')
@@ -68,7 +72,7 @@ class MatrixOperations:
                     self.last_linear_solve_output=(Q, R)
             return solve_triangular(R, Q.T @ b)
         elif method=="SVD":
-            if self.last_linear_solve_input==(A, method) and use_last_output:
+            if is_same_input(self.last_linear_solve_input, (A, method)) and use_last_output:
                 U, s, Vh = self.last_linear_solve_output
             else:
                 U, s, Vh = svd(A, full_matrices=False)
@@ -91,7 +95,7 @@ class MatrixOperations:
                        use_last_output=_default_matrix_settings["matrix_product_use_last_output"],
                        save_input_and_output=_default_matrix_settings["matrix_product_save_input_and_output"]):
         if method=="dense":
-            if self.last_matrix_product_input==(A, B, method) and use_last_output:
+            if is_same_input(self.last_matrix_product_input, (A, B, method)) and use_last_output:
                 C = self.last_matrix_product_output
             else:
                 C = A @ B
@@ -100,7 +104,7 @@ class MatrixOperations:
                     self.last_matrix_product_output = C
 
         elif method=="arbitrary sparse":
-            if self.last_matrix_product_input==(A, B, method, atol, rtol) and use_last_output:
+            if is_same_input(self.last_matrix_product_input, (A, B, method, atol, rtol)) and use_last_output:
                 C = self.last_matrix_product_output
             else:
                 A_sparse = self.zero_out(A, atol=atol, rtol=rtol)
@@ -114,7 +118,7 @@ class MatrixOperations:
                     self.last_matrix_product_output = C
 
         elif method=="structured sparse":
-            if self.last_matrix_product_input==(A, B, method) and use_last_output:
+            if is_same_input(self.last_matrix_product_input, (A, B, method)) and use_last_output:
                 C = self.last_matrix_product_output
             else:
                 pairs = precompute_sparsity_pairs(A_mask, B_mask)
@@ -139,7 +143,7 @@ class MatrixOperations:
                        use_last_output=_default_matrix_settings["matrix_product_use_last_output"],
                        save_input_and_output=_default_matrix_settings["matrix_product_save_input_and_output"]):
         
-        if self.last_matrix_product_input==(D, T, method, block_size) and use_last_output:
+        if is_same_input(self.last_matrix_product_input, (D, T, method, block_size)) and use_last_output:
             D_times_T = self.last_matrix_product_output
         else:
             if block_size is None: # ignore inherent block matrix sparsity pattern of D and T
@@ -239,3 +243,33 @@ def custom_sparse_matmul(A, B, pairs, C_out):
         k = pairs[idx, 2]
         C_out[i, j] += A[i, k] * B[k, j]
     return C_out
+
+def is_same_input(cached, current):
+
+    # Handle None / Uninitialized state
+    if cached is None or current is None:
+        return False
+    
+    # Length check
+    if len(cached) != len(current):
+        return False
+
+    for item1, item2 in zip(cached, current):
+        # Handle NumPy Arrays
+        if isinstance(item1, np.ndarray) or isinstance(item2, np.ndarray):
+            if not (isinstance(item1, np.ndarray) and isinstance(item2, np.ndarray)):
+                return False
+            if not np.array_equal(item1, item2):
+                return False
+
+        # Handle Floats (using np.isclose to safely tolerate machine precision noise)
+        elif isinstance(item1, float) and isinstance(item2, float):
+            if not np.isclose(item1, item2):
+                return False
+
+        # Standard Python types (str, int, bool, None, etc.)
+        else:
+            if item1 != item2:
+                return False
+
+    return True
