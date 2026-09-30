@@ -963,8 +963,9 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
         
         hydrodynamic_coefficients, globaldata, results = hydrodynamic_solver.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=water_depth, rho=rho, g=g)
         list_of_hydrodynamic_coefficients.append(hydrodynamic_coefficients)
-        list_of_solvers.append(globaldata)
+        list_of_solvers.append(hydrodynamic_solver)
         list_of_results.append(results)
+
         
     return list_of_hydrodynamic_coefficients, list_of_solvers, list_of_results
 
