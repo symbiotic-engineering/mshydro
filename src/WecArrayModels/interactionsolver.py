@@ -147,7 +147,7 @@ class InteractionSolver:
         D_eff_mat = InteractionSolver.D_array_to_mat(D_eff) 
 
         # Note, this is not cumulative
-        a_D_eff_all_orders = np.zeros((D_times_T_mat.shape[0],max_s), dtype=np.complex64)
+        a_D_eff_all_orders = np.zeros((D_times_T_mat.shape[0],max_s), dtype=np.complex128)
               
         eps = 1e-14  # Absolute threshold for numerical zero (avoid divisions with zero)
         for s in range(max_s):
@@ -410,7 +410,7 @@ class InteractionSolver:
 
         added_mass_array = np.zeros((N_omega, N_dof, N_dof))
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
-        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex64)
+        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
         for i_omega, omega in enumerate(omegas):
             for i_rad_dof, radiating_dof in enumerate(dofs):
@@ -437,7 +437,7 @@ class InteractionSolver:
 
         added_mass_array = np.zeros((N_omega, N_dof, N_dof))
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
-        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex64)
+        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
         
         MBE_orders = np.arange(0, self.MBE_max_order)+1 #1,2,3,...,MBE_max_order
         
@@ -484,7 +484,7 @@ class InteractionSolver:
 
         added_mass_array = np.zeros((N_omega, N_dof, N_dof))
         radiation_damping_array = np.zeros((N_omega, N_dof, N_dof))
-        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex64)
+        excitation_force_array = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
         list_of_indices = ManyBodyExpansion().generate_combinations_of_indices(indices, MBE_order) # all of same order
         
@@ -528,7 +528,7 @@ class InteractionSolver:
 
         delta_A = np.zeros((N_omega, N_dof, N_dof))
         delta_B = np.zeros((N_omega, N_dof, N_dof))
-        delta_f_ex = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex64)        
+        delta_f_ex = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)        
         
         for mbe_order in range(MBE_order):
             sign = (-1)**(mbe_order)
@@ -559,7 +559,7 @@ class InteractionSolver:
 
         delta_A_total = np.zeros((N_omega, N_dof, N_dof))
         delta_B_total = np.zeros((N_omega, N_dof, N_dof))
-        delta_f_ex_total = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex64)
+        delta_f_ex_total = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
         list_of_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, num_bodies) 
 

@@ -31,7 +31,7 @@ class PlaneWaveApproximation:
     
     @staticmethod
     def E_i(i, N, M, alpha_ij_mat):
-        E_i_mat = np.zeros((2*M+1,N-1), dtype=np.complex64)
+        E_i_mat = np.zeros((2*M+1,N-1), dtype=np.complex128)
         j_ex_i = 0 # index that goes from 0 to N-1 and skips i=j case
         for j in range(N):
             if i!=j:        
@@ -43,7 +43,7 @@ class PlaneWaveApproximation:
     @staticmethod
     def get_E_global(N, M, alpha_ij_mat):
         K = 2*M+1
-        E_global_mat = np.zeros((1,N,K,N-1), dtype=np.complex64)
+        E_global_mat = np.zeros((1,N,K,N-1), dtype=np.complex128)
         for i in range(N):
             E_global_mat[0,i,:,:] = PlaneWaveApproximation.E_i(i, N, M, alpha_ij_mat)
         return E_global_mat
@@ -70,7 +70,7 @@ class PlaneWaveApproximation:
 
         N = len(X)
         N_omega = len(k_0_vec)
-        R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1),N_omega), dtype=np.complex64)
+        R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1),N_omega), dtype=np.complex128)
 
         for ii in range(len(k_0_vec)):
             i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case

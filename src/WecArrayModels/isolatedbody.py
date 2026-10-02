@@ -215,11 +215,11 @@ class IsolatedBody:
         influenced_dofs = np.array(isolated_hydrodynamic_coefficients.influenced_dof.values)
         radiating_dofs = np.array(isolated_hydrodynamic_coefficients.radiating_dof.values)
 
-        F_ex_array = np.zeros((len(influenced_dofs), N_beta, len(omegas)),dtype=np.complex64)
-        a_D_array = np.zeros((2*M+1, N_beta, len(omegas)),dtype=np.complex64)
+        F_ex_array = np.zeros((len(influenced_dofs), N_beta, len(omegas)),dtype=np.complex128)
+        a_D_array = np.zeros((2*M+1, N_beta, len(omegas)),dtype=np.complex128)
         A_array = np.zeros((len(influenced_dofs), len(radiating_dofs), len(omegas)),dtype=np.float64)
         B_array = np.zeros((len(influenced_dofs), len(radiating_dofs), len(omegas)),dtype=np.float64)
-        a_R_array = np.zeros((2*M+1, len(radiating_dofs), len(omegas)),dtype=np.complex64)        
+        a_R_array = np.zeros((2*M+1, len(radiating_dofs), len(omegas)),dtype=np.complex128)        
         
         for result, wave_coefficient_vector in zip(results, wave_coefficient_vector_list):
             if isinstance(result, cpt.bem.problems_and_results.DiffractionResult): # diffraction result
@@ -236,8 +236,8 @@ class IsolatedBody:
                 a_R_array[:,rad_dof_index,omega_index] = wave_coefficient_vector
 
         # Compute matrices
-        G_array = np.zeros((len(influenced_dofs), 2*M+1, len(omegas)),dtype=np.complex64)
-        D_array = np.zeros((2*M+1, 2*M+1, len(omegas)),dtype=np.complex64)
+        G_array = np.zeros((len(influenced_dofs), 2*M+1, len(omegas)),dtype=np.complex128)
+        D_array = np.zeros((2*M+1, 2*M+1, len(omegas)),dtype=np.complex128)
       
         for omega_index, omega in enumerate(omegas):
             G_mat, D_mat = isolatedbodysolver.compute_diffraction_characteristics(
@@ -471,7 +471,7 @@ class IsolatedBodySolver:
 
         # Integrate
         Theta_vals, Z_vals = np.meshgrid(theta_vals, z_vals, indexing='ij')
-        wave_coefficient_vector = np.zeros((2*M+1),dtype=np.complex64)    
+        wave_coefficient_vector = np.zeros((2*M+1),dtype=np.complex128)    
 
         # part1 = - (1j/(2*np.pi)) 
         part1 =  (1j/(2*np.pi))
@@ -517,8 +517,8 @@ class IsolatedBodySolver:
             F_ex_vec = F_ex_mat.flatten()
             a_P_vec = a_P_mat.flatten()
             a_D_vec = a_D_mat.flatten()
-            G = np.zeros((len(F_ex_vec),(2*M+1)), dtype=np.complex64)
-            D = np.zeros(((2*M+1),(2*M+1)), dtype=np.complex64)
+            G = np.zeros((len(F_ex_vec),(2*M+1)), dtype=np.complex128)
+            D = np.zeros(((2*M+1),(2*M+1)), dtype=np.complex128)
             G[:,M] = F_ex_vec/a_P_vec[M]
             D[:,M] = a_D_vec/a_P_vec[M]
         elif len(betas)>1:

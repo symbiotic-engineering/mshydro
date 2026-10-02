@@ -203,7 +203,7 @@ def compute_power(hydrodynamic_solver,
         A_iso = globaldata.A_global
         B_iso = globaldata.B_global
     else:
-        hydrodynamic_solver_temp = wam.InteractionSolver() # use default NMS, but only use isolated A and B. 
+        hydrodynamic_solver_temp = wam.InteractionSolver() # use default NMS, but only use isolated A and B. Note, should not use if timing BEM.
         _, globaldata_temp, _ = hydrodynamic_solver_temp.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=h, rho=rho, g=g)   
         A_iso = globaldata_temp.A_global
         B_iso = globaldata_temp.B_global
