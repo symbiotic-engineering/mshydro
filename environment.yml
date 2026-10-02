@@ -1,22 +1,31 @@
-name: base
+name: MDO_project
 channels:
   - conda-forge
   - https://repo.anaconda.com/pkgs/main
   - https://repo.anaconda.com/pkgs/r
   - https://repo.anaconda.com/pkgs/msys2
 dependencies:
-  - python=3.12
-  - conda==25.3.1
-  - setuptools
-  - pip
-  - wheel
-  - conda-anaconda-telemetry
-  - conda-content-trust
-  - conda-libmamba-solver
-  - menuinst
-  - anaconda_prompt
-  - anaconda_powershell_prompt
-  - anaconda-anon-usage
-  - miktex
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
   - capytaine
-prefix: C:\Users\15183\miniconda3
+  - matplotlib
+  - jupyter
+  - openpyxl
+  - cvxpy
+  - openmdao
+  - wecopttool
+  - pydoe3
+  - mpi4py
+  - threadpoolctl
+  - pip
+  - vtk
+  - pyxdsm
+  - pdf2image
+  - windrose
+  - mhkit
+  - folium
+  - viztracer
+  - pyinstrument
+prefix: C:\Users\15183\miniconda3\envs\MDO_project
