@@ -32,7 +32,16 @@ _default_matrix_settings={"linear_solve_method":"LU",
                           "matrix_product_method":"dense",
                           "matrix_product_use_last_output":True,
                           "matrix_product_save_input_and_output":True,
-                          "GMRES_atol":0,
+                          "GMRES_settings":{
+                                "restart": 20,              # scipy.sparse.linalg.gmres
+                                "rtol": 1e-5,               # scipy.sparse.linalg.gmres
+                                "atol": 0,                  # scipy.sparse.linalg.gmres (0.0 in modern SciPy)
+                                "maxiter": None,            # scipy.sparse.linalg.gmres (defaults to N * 10)
+                                "drop_tol": 1e-4,           # scipy.sparse.linalg.spilu
+                                "fill_factor": 10.0,        # scipy.sparse.linalg.spilu
+                                "diag_pivot_thresh": 1.0,   # scipy.sparse.linalg.spilu
+                                "precondition":False
+                            },
                           "D_times_T_block_size":None,
                           "absolute_tolerance_for_zeroing":1e-10,
                           "relative_tolerance_for_zeroing":1e-2,

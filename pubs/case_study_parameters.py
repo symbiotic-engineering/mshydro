@@ -1,5 +1,8 @@
 import numpy as np
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
+import sys
+sys.path.append("..")
+import src.WecArrayModels as wam
 
 # roughly from Sandia RM3 paper
 sea_state_1 = {"T_p":6.5/0.858,"H_s":1.75} # Most likely sea state
@@ -64,10 +67,11 @@ IMS_max_order = int(1e2)
 IMS_conv_perc = 1.0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
-cut_off_distance = 500 # distance that interactions are cut off [m]
+cut_off_distance = 600 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 matrix_product_method='dense'
 linear_solve_method='LU'
+linear_solve_GMRES_settings=wam.defaultvalues._default_matrix_settings["GMRES_settings"]
 
 # Standard methods
 NMS_settings = {'waveform':'cylindrical',
@@ -93,7 +97,7 @@ IMS_settings = {'waveform':'cylindrical',
 # Uncoupled approximation
 UA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'iterative',
-                'maximum_scattering_order':1,
+                'maximum_scattering_order':0,
                 'percent_convergence_between_iterations':IMS_conv_perc,
                 'cut_off_distance':1e-3,
                 'percent_decay_before_cut_off':None,
@@ -144,6 +148,31 @@ NMS_IDCA_GMRES_settings = {'waveform':'cylindrical',
                 'matrix_product_method':matrix_product_method,
                 'linear_solve_method':'GMRES'}
 
+NMS_IDCA_GMRES_precond_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':cut_off_distance,
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':None,
+                'matrix_product_method':matrix_product_method,
+                'linear_solve_method':'GMRES',
+                'linear_solve_GMRES_settings':
+                {
+                "restart": 50,            
+                "rtol": 1e-5,
+                "atol": 0.0,
+                "maxiter": 1000,
+                "drop_tol": 1e-4,          
+                "fill_factor": 50.0,       
+                "diag_pivot_thresh": 0.5,  
+                "permc_spec": "COLAMD",
+                "precondition":True
+                }}
+
+
+
+
 # Many body expansion methods
 NMS_MBEA_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
@@ -190,12 +219,11 @@ InteractionSolver_settings = {'UA':UA_settings,
                               'IMS':IMS_settings,
                               'PAA':PAA_settings,
                               'NMS+PWA':NMS_PWA_settings,
-                              'NMS+IDCA':NMS_IDCA_settings,
+                              'NMS+IDCA':NMS_IDCA_GMRES_settings,
                               'NMS+IDCA (LU)':NMS_IDCA_settings,
                               'NMS+IDCA (GMRES)':NMS_IDCA_GMRES_settings,
+                              'NMS+IDCA (precond GMRES)':NMS_IDCA_GMRES_precond_settings,
                               'NMS+MBEA':NMS_MBEA_settings,
                               'NMS+MBEA ($N_\mathrm{b}=2$)':NMS_MBEA_settings,
                               'NMS+MBEA ($N_\mathrm{b}=3$)':NMS_MBEA_3_settings,
-                              'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings}
-
-
+                              'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings} 

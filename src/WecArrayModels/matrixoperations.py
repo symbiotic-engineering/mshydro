@@ -27,7 +27,7 @@ class MatrixOperations:
     # Solve Ax=b for x. If necessary quantities were cached from the last solve, reuse these. 
     def linear_solve(self, A, b,
                      method=_default_matrix_settings["linear_solve_method"],
-                     atol=_default_matrix_settings["GMRES_atol"],
+                     GMRES_settings=_default_matrix_settings["GMRES_settings"],
                      use_last_output=_default_matrix_settings["linear_solve_use_last_output"],
                      save_input_and_output=_default_matrix_settings["linear_solve_save_input_and_output"]):
         if method=="LU": # only for square A matrices
@@ -50,17 +50,47 @@ class MatrixOperations:
                     self.last_linear_solve_output=A_pinv
             return A_pinv @ b
         elif method=="GMRES":
-            if is_same_input(self.last_linear_solve_input, (A, b, method, atol)) and use_last_output:
-                x = self.last_linear_solve_output
+            if is_same_input(self.last_linear_solve_input, (A, method, GMRES_settings)) and use_last_output:
+                A, M = self.last_linear_solve_output
+                x, info = ssl.gmres(
+                                    A, 
+                                    b, 
+                                    M=M, 
+                                    restart=GMRES_settings["restart"], 
+                                    rtol=GMRES_settings["rtol"], 
+                                    atol=GMRES_settings["atol"], 
+                                    maxiter=GMRES_settings["maxiter"]
+                                )
             else:
-                x, info = ssl.gmres(A, b, atol=atol)
+                if GMRES_settings["precondition"]:
+                    A=sp.csc_matrix(A)
+                    # analyze_matrix(A)
+                    ilu = ssl.spilu(
+                                    A, 
+                                    drop_tol=GMRES_settings["drop_tol"], 
+                                    fill_factor=GMRES_settings["fill_factor"], 
+                                    permc_spec='COLAMD', 
+                                    diag_pivot_thresh=GMRES_settings["diag_pivot_thresh"]
+                                )
+                    M = ssl.LinearOperator(A.shape, ilu.solve)
+                else:
+                    M = None
+                x, info = ssl.gmres(
+                                    A, 
+                                    b, 
+                                    M=M, 
+                                    restart=GMRES_settings["restart"], 
+                                    rtol=GMRES_settings["rtol"], 
+                                    atol=GMRES_settings["atol"], 
+                                    maxiter=GMRES_settings["maxiter"]
+                                )
                 if info > 0:
                     raise RuntimeError(f"GMRES failed to converge after {info} iterations.")
                 elif info < 0:
                     raise ValueError(f"GMRES failed due to illegal input or parameter (info={info}).")
                 if save_input_and_output:
-                    self.last_linear_solve_input=(A, b, method, atol)
-                    self.last_linear_solve_output=x
+                    self.last_linear_solve_input=(A, method, GMRES_settings)
+                    self.last_linear_solve_output=(A, M)
             return x
         elif method=="QR":
             if is_same_input(self.last_linear_solve_input, (A, method)) and use_last_output:
@@ -273,3 +303,68 @@ def is_same_input(cached, current):
                 return False
 
     return True
+
+
+def analyze_matrix(A_csc):
+
+    N = A_csc.shape[0]
+    nnz = A_csc.nnz
+    density = (nnz / (N * N)) * 100
+
+    print("=== 1. STRUCTURAL DIAGNOSTICS ===")
+    print(f"Shape:               {N} x {N}")
+    print(f"Non-zeros (nnz):     {nnz:,}")
+    print(f"Sparsity Density:    {density:.4f}%")
+    print(
+        f"Avg nnz per row:     {nnz / N:.2f}"
+    )  # Helps choose drop_tol & fill_factor
+
+    print("\n=== 2. NUMERICAL & DIAGONAL DIAGNOSTICS ===")
+    diag_vals = A_csc.diagonal()
+    abs_diag = np.abs(diag_vals)
+
+    # Check for near-zero or small diagonal entries (causes ILU instability / NaN overflow)
+    min_diag = abs_diag.min()
+    max_diag = abs_diag.max()
+    zero_diags = np.sum(abs_diag < 1e-12)
+
+    print(f"Min |diag|:          {min_diag:.2e}")
+    print(f"Max |diag|:          {max_diag:.2e}")
+    print(f"Near-zero diags:     {zero_diags}")
+
+    # Check Diagonal Dominance
+    # Row sum of non-diagonal absolute values
+    abs_A = abs(A_csc)
+    row_sums = np.array(abs_A.sum(axis=1)).flatten() - abs_diag
+    diag_dominant_rows = np.sum(abs_diag > row_sums)
+    print(
+        f"Diag dominant rows:  {diag_dominant_rows}/{N} ({100 * diag_dominant_rows / N:.1f}%)"
+    )
+
+    print("\n=== 3. MATRIX SYMMETRY & CONDITION ESTIMATES ===")
+    # Symmetry check (A == A.T or A == A.H)
+    diff_T = (A_csc != A_csc.T).nnz
+    diff_H = (A_csc != A_csc.conj().T).nnz
+    print(f"Symmetric (A == A.T): {diff_T == 0}")
+    print(f"Hermitian (A == A.H): {diff_H == 0}")
+
+    # Estimate matrix norm and fast 1-norm condition number estimate
+    norm_A = ssl.onenormest(A_csc)
+    print(f"Estimated ||A||_1:   {norm_A:.2e}")
+
+    # Estimate condition number using a few largest/smallest singular values
+    try:
+        # Get largest singular value
+        s_max = ssl.svds(A_csc, k=1, which="LM", return_singular_vectors=False)[
+            0
+        ]
+        # Get smallest singular value
+        s_min = ssl.svds(A_csc, k=1, which="SM", return_singular_vectors=False)[
+            0
+        ]
+        cond_est = s_max / s_min
+        print(f"Est. Condition Num:  {cond_est:.2e}")
+    except Exception as e:
+        print("Condition number estimation skipped (matrix too ill-conditioned or singular).")
+
+

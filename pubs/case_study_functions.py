@@ -637,7 +637,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
 
     ax.set_ylabel('NRMSE', fontsize=24)
     ax.set_yscale('symlog', linthresh=0.001)
-    ax.grid(axis='y', linestyle='-')
+    ax.grid(axis='y', linestyle='-', alpha=0.5)
     ax.set_axisbelow(True)
 
     ax.set_xticks(x)
@@ -781,6 +781,10 @@ def WEC_array_calculations(WEC_type,
             MBE_max_order=MS_params['MBE_max_order']
             matrix_product_method=MS_params['matrix_product_method']
             linear_solve_method=MS_params['linear_solve_method']
+            if "linear_solve_GMRES_settings" in MS_params:
+                linear_solve_GMRES_settings=MS_params["linear_solve_GMRES_settings"]
+            else:
+                linear_solve_GMRES_settings=wam.defaultvalues._default_matrix_settings["GMRES_settings"]
 
             hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
                                         multiple_scattering_method=multiple_scattering_method,
@@ -795,6 +799,7 @@ def WEC_array_calculations(WEC_type,
                                         N_h=N_h,
                                         matrix_product_method=matrix_product_method,
                                         linear_solve_method=linear_solve_method,
+                                        linear_solve_GMRES_settings=linear_solve_GMRES_settings,
                                         use_saved_isolatedbodies=True,
                                         save_isolatedbodies=False,
                                         z_axisymmetry=False,

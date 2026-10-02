@@ -48,7 +48,7 @@ class InteractionSolver:
                         matrix_product_use_last_output=_default_matrix_settings["matrix_product_use_last_output"],
                         matrix_product_save_input_and_output=_default_matrix_settings["matrix_product_save_input_and_output"],
                         linear_solve_method=_default_matrix_settings["linear_solve_method"],
-                        linear_solve_atol=_default_matrix_settings["GMRES_atol"],
+                        linear_solve_GMRES_settings=_default_matrix_settings["GMRES_settings"],
                         linear_solve_use_last_output=_default_matrix_settings["linear_solve_use_last_output"],
                         linear_solve_save_input_and_output=_default_matrix_settings["linear_solve_save_input_and_output"],
                         use_saved_isolatedbodies=_default_isolated_body_solver_settings["use_saved_isolatedbodies"],
@@ -76,7 +76,7 @@ class InteractionSolver:
         self.matrix_product_use_last_output=matrix_product_use_last_output
         self.matrix_product_save_input_and_output=matrix_product_save_input_and_output
         self.linear_solve_method=linear_solve_method
-        self.linear_solve_atol=linear_solve_atol
+        self.linear_solve_GMRES_settings=linear_solve_GMRES_settings
         self.linear_solve_use_last_output=linear_solve_use_last_output
         self.linear_solve_save_input_and_output=linear_solve_save_input_and_output
         self.use_saved_isolatedbodies=use_saved_isolatedbodies
@@ -117,7 +117,7 @@ class InteractionSolver:
         a_D_eff = self.mat_ops.linear_solve(A=np.eye(D_times_T_mat.shape[0])-D_times_T_mat,
                                                   b=D_eff_mat@a_A_eff,
                                                   method=self.linear_solve_method,
-                                                  atol=self.linear_solve_atol,
+                                                  GMRES_settings=self.linear_solve_GMRES_settings,
                                                   use_last_output=self.linear_solve_use_last_output,
                                                   save_input_and_output=self.linear_solve_save_input_and_output)
         return a_D_eff
@@ -200,9 +200,12 @@ class InteractionSolver:
     
     
     def compute_force_from_cylindrical_waves(self, a_A_global, a_D_global, T_global, G_global):
-        T_mat = InteractionSolver.T_global_array_to_mat(T_global)
-        a_I_global = T_mat @ a_D_global
-        force = G_global @ (a_A_global + a_I_global)
+        if a_D_global is None: #UA
+            force = G_global @ a_A_global
+        else:
+            T_mat = InteractionSolver.T_global_array_to_mat(T_global)
+            a_I_global = T_mat @ a_D_global
+            force = G_global @ (a_A_global + a_I_global)
         return force
     
     def compute_force_from_plane_waves(self, a_A_global, a_P_global, E_global, G_global):
@@ -225,12 +228,16 @@ class InteractionSolver:
             
             if isinstance(interactionproblem,CylindricalWaveDiffractionInteractionProblem):
                 a_A_I_global = interactionproblem.a_A_I_global
-                a_D_global, s = self.MS_solver(D_eff=D_global,
-                                               T_eff=T_global,
-                                               D_eff_mask=D_global_mask,
-                                               T_eff_mask=T_global_mask,
-                                               a_A_eff=a_A_I_global,
-                                               )
+                if self.maximum_scattering_order==0: # UA
+                    a_D_global = None
+                    s = 0                    
+                else:
+                    a_D_global, s = self.MS_solver(D_eff=D_global,
+                                                    T_eff=T_global,
+                                                    D_eff_mask=D_global_mask,
+                                                    T_eff_mask=T_global_mask,
+                                                    a_A_eff=a_A_I_global,
+                                                    )
                 force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
@@ -240,12 +247,17 @@ class InteractionSolver:
                 
             elif isinstance(interactionproblem,CylindricalWaveRadiationInteractionProblem):
                 a_A_R_global = interactionproblem.a_A_R_global
-                a_D_global, s = self.MS_solver(D_eff=D_global,
-                                               T_eff=T_global,
-                                               D_eff_mask=D_global_mask,
-                                               T_eff_mask=T_global_mask,
-                                               a_A_eff=a_A_R_global,
-                                               )
+                if self.maximum_scattering_order==0: # UA
+                    a_D_global = None
+                    s = 0                    
+                else:
+                    a_D_global, s = self.MS_solver(D_eff=D_global,
+                                                    T_eff=T_global,
+                                                    D_eff_mask=D_global_mask,
+                                                    T_eff_mask=T_global_mask,
+                                                    a_A_eff=a_A_R_global,
+                                                    )
+
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
                 force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
