@@ -154,7 +154,7 @@ class MatrixOperations:
                 pairs = precompute_sparsity_pairs(A_mask, B_mask)
                 n_rows = len(A[:,0])
                 n_cols = len(B[0,:])
-                C_dummy = np.zeros((n_rows,n_cols), dtype=np.complex128)
+                C_dummy = np.zeros((n_rows,n_cols), dtype=np.complex64)
                 C = custom_sparse_matmul(A, B, pairs, C_dummy)
                 if save_input_and_output:
                     self.last_matrix_product_input=(A, B, method)
@@ -187,7 +187,7 @@ class MatrixOperations:
             else: # exploit inherent block matrix sparsity pattern of D and T
                 num_rows = np.shape(D)[0]
                 N = int(num_rows/block_size) # this must be an integer
-                D_times_T = np.zeros((N*block_size,N*block_size), dtype=np.complex128)
+                D_times_T = np.zeros((N*block_size,N*block_size), dtype=np.complex64)
                 for i in range(N):
                     for j in range(N):
                         if i != j:  # avoid multiplying unecessarily by zero matrices

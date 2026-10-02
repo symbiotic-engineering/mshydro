@@ -94,6 +94,8 @@ def optimal_pto_impedance(Z_mat, A_iso, B_iso, M_mat, C_mat, omega_dom, max_idx,
 
     elif controller=="passive":
         Z_pto_mat = np.zeros_like(Z_mat,dtype=complex)
+        # print(f"B_iso: {B_iso}")
+        # print(f"M_mat: {M_mat}")
         for i in range(len(Z_mat[:,0])):
             B_pto = np.sqrt(B_iso[i][i,0,max_idx]**2 + (omega_dom*(M_mat[i,i] + A_iso[i][i,0,max_idx])-C_mat[i,i]/omega_dom)**2)
             Z_pto_mat[i,i] = B_pto    
@@ -193,13 +195,18 @@ def compute_power(hydrodynamic_solver,
     B_array = hydrodynamic_coefficients.radiation_damping.values
     f_hat_ex_array = hydrodynamic_coefficients.excitation_force.values
 
+    # print(f"globaldata: {globaldata}")
+    # print(f"globaldata.A_global: {globaldata.A_global}")
+
     # Isolated radiation coeffs
     if globaldata is not None:
         A_iso = globaldata.A_global
         B_iso = globaldata.B_global
     else:
-        A_iso = None
-        B_iso = None
+        hydrodynamic_solver_temp = wam.InteractionSolver() # use default NMS, but only use isolated A and B. 
+        _, globaldata_temp, _ = hydrodynamic_solver_temp.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=h, rho=rho, g=g)   
+        A_iso = globaldata_temp.A_global
+        B_iso = globaldata_temp.B_global
 
 
     P_bar_mat, p_bar_total = compute_all_average_mechanical_powers(omegas,

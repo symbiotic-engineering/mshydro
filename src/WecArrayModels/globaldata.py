@@ -96,7 +96,7 @@ class GlobalData:
             N_inf_dofs_list.append(len(isolatedbody.influenced_dofs))
         N_inf_dofs = np.sum(N_inf_dofs_list)
         
-        G_global = np.zeros((N_inf_dofs,G_width,N_omega),dtype=np.complex128)
+        G_global = np.zeros((N_inf_dofs,G_width,N_omega),dtype=np.complex64)
         dof_count = 0
         for i, isolatedbody in enumerate(self.isolatedbody_list):
             G_global[dof_count:dof_count+N_inf_dofs_list[i],i*(2*M+1):(i+1)*(2*M+1),:] = isolatedbody.force_transfer_matrix
@@ -129,7 +129,7 @@ class GlobalData:
         N_bodies = self.num_bodies
         K = 2*M+1
 
-        T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
+        T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex64)
 
         m_vals = np.arange(-M, M+1)
         
@@ -191,7 +191,7 @@ class GlobalData:
         K = 2*M+1
         N_omega = len(self.isolatedbody_list[0].wave_frequencies)
 
-        D_global = np.zeros((N_bodies, 1, K, K, N_omega),dtype=np.complex128)
+        D_global = np.zeros((N_bodies, 1, K, K, N_omega),dtype=np.complex64)
 
         for i, isolatedbody in enumerate(self.isolatedbody_list):
             D_global[i,0,:,:,:] = isolatedbody.diffraction_transfer_matrix           
@@ -219,9 +219,9 @@ class GlobalData:
             self.assemble_global_D_matrix()
             D_global = self.D_global
 
-        # D_P_global = np.zeros((N*(N-1),N*(2*M+1),N_omega), dtype=np.complex128)
+        # D_P_global = np.zeros((N*(N-1),N*(2*M+1),N_omega), dtype=np.complex64)
 
-        D_P_global = np.zeros((N, N, N-1, K, N_omega), dtype=np.complex128)
+        D_P_global = np.zeros((N, N, N-1, K, N_omega), dtype=np.complex64)
 
         for k in range(N): # Note, cut-off distanace is implenented in the function below
             R_k_times_D_k_P_mat = PlaneWaveApproximation.R_k_times_D_k_P(k,
@@ -246,7 +246,7 @@ class GlobalData:
         all_global_ambient_radiated_wave_coefficients = [] # each element is an array corresponding to a radiating WEC
         name_dof_list = [] 
         for i_rad, isolatedbody_rad in enumerate(self.isolatedbody_list): # radiating WEC
-            global_radiated_wave_coefficients = np.zeros((N*(2*M+1), len(isolatedbody_rad.radiating_dofs), len(isolatedbody_rad.wave_frequencies)), dtype=np.complex128) 
+            global_radiated_wave_coefficients = np.zeros((N*(2*M+1), len(isolatedbody_rad.radiating_dofs), len(isolatedbody_rad.wave_frequencies)), dtype=np.complex64) 
             for j, radiating_dof in enumerate(isolatedbody_rad.radiating_dofs):
                 for k, omega in enumerate(isolatedbody_rad.wave_frequencies):
                     name_dof_list.append((isolatedbody_rad.name, radiating_dof))
@@ -263,7 +263,7 @@ class GlobalData:
         M = self.truncation_order
         k_0_vec = self.wavenumbers # assume all isolatedbodies have same omegas
         N = self.num_bodies
-        global_ambient_incident_wave_coefficients = np.zeros((N*(2*M+1), len(k_0_vec), len(betas)), dtype=np.complex128) 
+        global_ambient_incident_wave_coefficients = np.zeros((N*(2*M+1), len(k_0_vec), len(betas)), dtype=np.complex64) 
         for k, k_0 in enumerate(k_0_vec):
             for j, beta in enumerate(betas):
                 for i, isolatedbody in enumerate(self.isolatedbody_list):
@@ -282,9 +282,9 @@ class GlobalData:
         cum_dofs = 0
         for isolatedbody in self.isolatedbody_list:
             cur_dofs = len(isolatedbody.radiating_dofs)           
-            A_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex128)
+            A_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex64)
             A_mat[cum_dofs:cum_dofs+cur_dofs,:,:] = isolatedbody.added_mass
-            B_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex128)
+            B_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex64)
             B_mat[cum_dofs:cum_dofs+cur_dofs,:,:] = isolatedbody.radiation_damping
             A_list.append(A_mat)
             B_list.append(B_mat)
