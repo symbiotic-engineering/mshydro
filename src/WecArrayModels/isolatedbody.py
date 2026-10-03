@@ -77,28 +77,43 @@ class IsolatedBody:
     
     
     def generate_signature(self, *,
-                           omegas=None,
-                           water_depth=None,
-                           rho=None,
-                           g=None,
-                           N_beta=None,
-                           N_theta=None,
-                           N_h=None,
-                           z_axisymmetry=False,
-                           truncation_order=None):
-        
+                       omegas=None,
+                       water_depth=None,
+                       rho=None,
+                       g=None,
+                       N_beta=None,
+                       N_theta=None,
+                       N_h=None,
+                       z_axisymmetry=False,
+                       truncation_order=None,
+                       precision=6): # Rounding precision to ignore micro-float variations
+    
         dof_prints = []
         fb = self.floatingbody
-        for dof_name in fb.dofs.keys():
-            dof_mat = fb.dofs[dof_name]
-            dof_prints.append(hashlib.md5(dof_mat.tobytes()).hexdigest())
+        
+        # 1. Hash DOFs cleanly using rounded float string formats
+        for dof_name in sorted(fb.dofs.keys()):
+            dof_mat = np.round(np.asarray(fb.dofs[dof_name]), decimals=precision)
+            dof_str = np.array2string(dof_mat, separator=',', precision=precision)
+            dof_prints.append(hashlib.md5(dof_str.encode('utf-8')).hexdigest())
         dof_print = "".join(dof_prints)
-        vertices_print = hashlib.md5(fb.mesh.vertices.tobytes()).hexdigest()
-        omegas_print = hashlib.md5(omegas.tobytes()).hexdigest()
+        
+        # 2. Hash Vertices using rounded array string representations
+        vertices_rounded = np.round(np.asarray(fb.mesh.vertices), decimals=precision)
+        vertices_str = np.array2string(vertices_rounded, separator=',', precision=precision)
+        vertices_print = hashlib.md5(vertices_str.encode('utf-8')).hexdigest()
+        
+        # 3. Hash Omegas using rounded array string representations
+        omegas_rounded = np.round(np.asarray(omegas), decimals=precision)
+        omegas_str = np.array2string(omegas_rounded, separator=',', precision=precision)
+        omegas_print = hashlib.md5(omegas_str.encode('utf-8')).hexdigest()
+        
         if z_axisymmetry:
-            N_beta=1
+            N_beta = 1
+
         unique_string = f"{vertices_print}_{dof_print}_{omegas_print}_{water_depth}_{rho}_{g}_{N_beta}_{N_theta}_{N_h}_{truncation_order}"
         signature = hashlib.md5(unique_string.encode('utf-8')).hexdigest()
+        
         return signature
 
     def save_by_signature(self, folder_path, signature):
@@ -354,10 +369,13 @@ class IsolatedBodySolver:
                                         N_h=N_h,
                                         z_axisymmetry=z_axisymmetry,
                                         truncation_order=truncation_order)
+
+
             
 
             if self.use_saved_isolatedbodies:
                 generated_isolatedbody = isolatedbody.load_by_signature(folder_path, sig)
+
             else:
                 generated_isolatedbody = None
 
@@ -379,6 +397,7 @@ class IsolatedBodySolver:
             unique_isolatedbody_list.append(generated_isolatedbody)
 
         isolatedbody_list = self.generate_all_isolated_bodies(floatingbody_list, unique_isolatedbody_list)
+
         return isolatedbody_list
     
 

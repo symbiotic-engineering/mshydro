@@ -14,6 +14,9 @@ plt.rcParams['font.family'] = 'serif'
 plt.rcParams['mathtext.fontset'] = 'cm'
 import case_study_parameters as params
 import scipy as scipy
+from pathlib import Path
+
+save_folder = Path("figs")
 
 def Bretschneider_spectrum_fun(omegas, parameters):
     T_p = parameters["T_p"]
@@ -64,7 +67,8 @@ def generate_spectrum(spectrum_fun,
         ax.set_ylim([0, 1.1*np.max(S_vec_fine)])
         ax.legend(fontsize=10, frameon=False, loc="best")
         ax.set_title(title_string,fontsize=12)
-        fig.savefig(save_folder + "\Bretschneider_Spectrum.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        save_path = save_folder / "Bretschneider_Spectrum.pdf"
+        fig.savefig(save_path, format='pdf', dpi=300, bbox_inches='tight')
 
 
     return omegas, S_vec
@@ -267,7 +271,6 @@ def generate_grid(sep_dis, N_WECs, N_rows, floatingbody_list=None, show_plot=Fal
 
 translational_dofs = ["heave", "surge", "sway"]
 rotational_dofs = ["roll", "pitch", "yaw"]
-save_folder = "figs"
 
 
 def added_mass_units(inf_dof,rad_dof):
@@ -535,13 +538,10 @@ def plot_hydrodynamic_coefficients(list_of_methods,
         if 'BEM' in list_of_methods:
             save_figs_label = save_figs_label+'_BEM_validation'
 
-        fig_re.savefig(save_folder + f"\Real_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_im.savefig(save_folder + f"\Imag_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_added_mass.savefig(save_folder + f"\Added_Mass_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_damping.savefig(save_folder + f"\Radiation_Damping_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-
-
-
+        fig_re.savefig(save_folder / f"Real_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_im.savefig(save_folder / f"Imag_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_added_mass.savefig(save_folder / f"Added_Mass_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_damping.savefig(save_folder / f"Radiation_Damping_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
 
 
 
@@ -676,7 +676,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
                 save_fig_label = "_"
             if 'BEM' in list_of_methods:
                 save_fig_label = save_fig_label+'_BEM_validation'
-            fig.savefig(save_folder + f"\Hydrodynamic_Coefficient_Errors_{save_fig_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+            fig.savefig(save_folder / f"Hydrodynamic_Coefficient_Errors_{save_fig_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
             
 
 

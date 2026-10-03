@@ -3,7 +3,7 @@ from .defaultvalues import (_default_environment_settings,
                             _default_isolated_body_solver_settings,
                             _default_interaction_solver_settings,
                             _default_matrix_settings)
-from .Capytainesolver import CapytaineSolver
+from .capytainesolver import CapytaineSolver
 from .besselfunctions import BesselFunctions
 from .matrixoperations import MatrixOperations
 from .isolatedbody import IsolatedBody, IsolatedBodySolver
