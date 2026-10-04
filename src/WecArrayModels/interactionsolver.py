@@ -719,6 +719,7 @@ class InteractionSolver:
             N = len(floatingbody_list)
             h = water_depth
 
+            # Solve isolated body problems
             with self.tracker.monitor("solve all isolated body problems"):
                 ibs = IsolatedBodySolver(N_beta=N_beta,
                                         N_theta=N_theta,
@@ -732,25 +733,21 @@ class InteractionSolver:
                                                                     omegas,
                                                                     water_depth=water_depth,
                                                                     rho=rho,
-                                                                    g=g)
-      
-            
-            oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
-
-            k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
-        
-            globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
-                            X_locations=X_vec,
-                            Y_locations=Y_vec,
-                            orientation_angles=gamma_vec,
-                            wave_frequencies=omegas,
-                            wavenumbers=k_0_vec,
-                            wave_directions=betas,
-                            num_bodies=N,
-                            truncation_order=M)  
+                                                                    g=g)    
             
             # Assemble data
             with self.tracker.monitor("assemble global data"):
+                oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
+                k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
+                globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
+                                X_locations=X_vec,
+                                Y_locations=Y_vec,
+                                orientation_angles=gamma_vec,
+                                wave_frequencies=omegas,
+                                wavenumbers=k_0_vec,
+                                wave_directions=betas,
+                                num_bodies=N,
+                                truncation_order=M)      
                 globaldata.assemble_all_global_data(waveform=self.waveform,
                                         cut_off_distance=self.cut_off_distance,
                                         percent_decay_before_cut_off=self.percent_decay_before_cut_off)

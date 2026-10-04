@@ -163,6 +163,7 @@ def compute_power(hydrodynamic_solver,
                   floatingbody_list,
                   sea_state_parameters,
                   controller,
+                  num_reps,
                   omega_0=params.omega_0,
                   N_omega=params.N_omega,
                   betas=params.betas,
@@ -185,8 +186,12 @@ def compute_power(hydrodynamic_solver,
 
     psi_vec = generate_random_phase(N_omega, save=True, reuse=True)
 
-    hydrodynamic_coefficients, globaldata, results = hydrodynamic_solver.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=h, rho=rho, g=g)
-    
+    # all runtimes tracked in hydrodynamic_solver
+    for rep in range(num_reps):
+        hydrodynamic_coefficients, globaldata, results = hydrodynamic_solver.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=h, rho=rho, g=g)
+
+
+
     cpt_solver = wam.CapytaineSolver()
     stiffness_list, displaced_mass_list = cpt_solver.compute_hydrostatics(floatingbody_list,
                                 rho=rho,
@@ -701,6 +706,7 @@ def WEC_array_calculations(WEC_type,
                            list_of_methods,
                            ground_truth_method,
                            controller,
+                           num_reps=1,
                            N_WECs=None,
                            show_WEC_mesh=False,
                            show_array_layout=False,
@@ -821,6 +827,7 @@ def WEC_array_calculations(WEC_type,
                         floatingbody_list,
                         sea_state_parameters,
                         controller,
+                        num_reps,
                         omega_0=params.omega_0,
                         N_omega=params.N_omega,
                         betas=params.betas,
