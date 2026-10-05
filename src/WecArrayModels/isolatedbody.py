@@ -571,8 +571,27 @@ class IsolatedBodySolver:
     
     @staticmethod
     def compute_plane_wave_coefficients(M, beta, a=1, k_0=0, X=0, Y=0):
-        m_vec = np.arange(-M, M+1)  
-        spatial_phase = np.exp(-1j * k_0 * (X * np.cos(beta) + Y * np.sin(beta)))  
-        harmonic_phase = np.exp(-1j * (beta + np.pi/2) * m_vec)                   
-        a_P_global = a * spatial_phase * harmonic_phase  
+        # Convert inputs to arrays
+        beta = np.asarray(beta)   # Shape: (N_beta,)
+        k_0 = np.asarray(k_0)     # Shape: (N_omega,)
+        X = np.asarray(X)         # Shape: (N_bodies,)
+        Y = np.asarray(Y)         # Shape: (N_bodies,)
+        
+        m_vec = np.arange(-M, M + 1)  # Shape: (K,) where K = 2M + 1
+
+        # Reshape inputs for 4D broadcasting:
+        # X, Y:      (N_bodies, 1, 1, 1)
+        # k_0:       (1, 1, N_omega, 1)
+        # beta:      (1, 1, 1, N_beta)
+        # m_vec:     (1, K, 1, 1)
+        X_4d = X[:, None, None, None]
+        Y_4d = Y[:, None, None, None]
+        k0_4d = k_0[None, None, :, None]
+        beta_4d = beta[None, None, None, :]
+        m_4d = m_vec[None, :, None, None]
+
+        spatial_phase = np.exp(-1j * k0_4d * (X_4d * np.cos(beta_4d) + Y_4d * np.sin(beta_4d)))
+        harmonic_phase = np.exp(-1j * (beta_4d + np.pi / 2.0) * m_4d)
+
+        a_P_global = a * spatial_phase * harmonic_phase  # Shape: (N_bodies, K, N_omega, N_beta)
         return a_P_global

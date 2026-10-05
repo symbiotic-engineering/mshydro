@@ -734,11 +734,17 @@ class InteractionSolver:
                                                                     water_depth=water_depth,
                                                                     rho=rho,
                                                                     g=g)    
+
             
-            # Assemble data
             with self.tracker.monitor("assemble global data"):
+                
                 oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
+                # Get list of DOFs 
+                dof_list = [body.radiating_dofs for body in oriented_isolatedbody_list]
+
                 k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
+
+               
                 globaldata = GlobalData(isolatedbody_list=oriented_isolatedbody_list,
                                 X_locations=X_vec,
                                 Y_locations=Y_vec,
@@ -747,15 +753,9 @@ class InteractionSolver:
                                 wavenumbers=k_0_vec,
                                 wave_directions=betas,
                                 num_bodies=N,
-                                truncation_order=M)      
-                globaldata.assemble_all_global_data(waveform=self.waveform,
-                                        cut_off_distance=self.cut_off_distance,
-                                        percent_decay_before_cut_off=self.percent_decay_before_cut_off)
-                # Get list of DOFs 
-                dof_list = globaldata.influenced_dofs
-
-            with self.tracker.monitor("global data to problems"):
-                # Generate list of interaction problems
+                                truncation_order=M)  
+            
+                # Generate list of interaction problems. Assembling the data is within this function
                 interactionproblems = globaldata.global_data_to_problems(self)
                                                           
 

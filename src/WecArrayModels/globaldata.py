@@ -25,6 +25,7 @@ from .interactionproblemsandresults import (InteractionProblem,
                                                PlaneWaveDiffractionInteractionResult,
                                                PlaneWaveRadiationInteractionResult) 
 from .manybodyexpansion import ManyBodyExpansion
+import time
 
 class GlobalData:
 
@@ -86,83 +87,119 @@ class GlobalData:
 
     
     def assemble_global_force_transfer_matrix(self):
-
         M = self.truncation_order
-        N_bodies = self.num_bodies
-        G_width = (2*M+1)*N_bodies
-        N_omega = len(self.isolatedbody_list[0].wave_frequencies)
-        N_inf_dofs_list = []
-        for isolatedbody in self.isolatedbody_list:
-            N_inf_dofs_list.append(len(isolatedbody.influenced_dofs))
-        N_inf_dofs = np.sum(N_inf_dofs_list)
+        block_width = 2 * M + 1
         
-        G_global = np.zeros((N_inf_dofs,G_width,N_omega),dtype=np.complex128)
-        dof_count = 0
-        for i, isolatedbody in enumerate(self.isolatedbody_list):
-            G_global[dof_count:dof_count+N_inf_dofs_list[i],i*(2*M+1):(i+1)*(2*M+1),:] = isolatedbody.force_transfer_matrix
-            dof_count += N_inf_dofs_list[i]
+        # 1. Pre-calculate DOFs list using a list comprehension instead of manual append loops
+        N_inf_dofs_list = [len(body.influenced_dofs) for body in self.isolatedbody_list]
+        N_inf_dofs = sum(N_inf_dofs_list)
         
+        # 2. Extract frequency dimension length directly
+        N_omega = self.isolatedbody_list[0].wave_frequencies.shape[0]
+        G_width = block_width * len(self.isolatedbody_list)
+        
+        # 3. Pre-compute cumulative row boundaries (dof slices)
+        row_starts = np.empty(len(N_inf_dofs_list) + 1, dtype=np.intp)
+        row_starts[0] = 0
+        np.cumsum(N_inf_dofs_list, out=row_starts[1:])
+        
+        # 4. Allocate full array once
+        G_global = np.zeros((N_inf_dofs, G_width, N_omega), dtype=np.complex128)
+        
+        # 5. Populate block-diagonal structure with direct slice assignments
+        for i, body in enumerate(self.isolatedbody_list):
+            r0, r1 = row_starts[i], row_starts[i + 1]
+            c0, c1 = i * block_width, (i + 1) * block_width
+            G_global[r0:r1, c0:c1, :] = body.force_transfer_matrix
+            
         self.G_global = G_global
         
     
-    # Coordinate transformation matrix for general cylindrical wave form
     def assemble_global_T_matrix(self,
-                                 cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
-                                 percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+                              cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+                              percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
 
-        # Get cut-off information
         cutoff = cut_off_distance
         percent_decay = percent_decay_before_cut_off
 
-        k_0_vec = self.wavenumbers 
-        N_omega = len(k_0_vec)
+        k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
+        N_omega = k_0_vec.shape[0]
         
-        r_0_list = []
-        for isolatedbody in self.isolatedbody_list:
-            r_0_list.append(isolatedbody.maximum_radial_distance)
+        r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
 
-   
-        X = self.X_locations
-        Y = self.Y_locations
+        X = np.asarray(self.X_locations) # Shape: (N_bodies,)
+        Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
 
         M = self.truncation_order
         N_bodies = self.num_bodies
-        K = 2*M+1
+        K = 2 * M + 1
 
+        # 1. Pairwise spatial geometry (N_bodies, N_bodies)
+        dX = X[:, None] - X[None, :]  
+        dY = Y[:, None] - Y[None, :]  
+        
+        L_mat = np.hypot(dX, dY)        # L_ij matrix
+        alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
+
+        # Off-diagonal mask (i != j)
+        off_diag_mask = ~np.eye(N_bodies, dtype=bool)
+
+        # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
+        if percent_decay is not None:
+            # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
+            rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
+            env_val = BesselFunctions.H2eEnvelope(rk_prod)
+            
+            # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
+            cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
+            
+            # Broadcast across receiving bodies i (axis 0)
+            cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
+            
+        elif cutoff is not None:
+            # Properly create full 3D array for scalar or array cutoff
+            cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
+        else:
+            cutoff_dist_3d = None
+
+        # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
+        if cutoff_dist_3d is not None:
+            # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
+            interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
+        else:
+            interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+
+        # Initialize full zero array
         T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
 
-        m_vals = np.arange(-M, M+1)
-        
-        m_mat = m_vals[:, None, None]     # (2M+1, 1, 1)
-        n_mat = m_vals[None, :, None]     # (1, 2M+1, 1)
-        diff_mat = m_mat - n_mat    # (2M+1, 2M+1, 1)
+        # If no pairs are within cutoff, return all-zeros matrix immediately
+        if not np.any(interaction_mask):
+            self.T_global = T_global
+            return
 
-        
-        for i in range(N_bodies): # influneced
-            for j in range(N_bodies): # scattering or radiating from
-                for k in range(N_omega):
-                    if i != j:
-                        L_ij = np.sqrt((X[i] - X[j])**2 + (Y[i] - Y[j])**2)
-                        alpha_ij = np.arctan2(Y[i] - Y[j], X[i] - X[j])
+        # 4. Compute modes diff_mat: (K, K) where K = 2M+1
+        m_vals = np.arange(-M, M + 1)
+        diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
 
-                        # Compute or get specified cutoff distance
-                        if percent_decay is not None:
-                            cut_off_distance = 2/(np.pi*k_0_vec[k] * (percent_decay * BesselFunctions.H2eEnvelope(r_0_list[j]*k_0_vec[k])/100)**2)
-                        elif cutoff is not None:
-                            cut_off_distance = cutoff
-                        else:
-                            cut_off_distance = None
+        # Active interacting indices
+        i_idx, j_idx, k_idx = np.where(interaction_mask)
 
-                        # Compute block matrix
-                        if cut_off_distance is None or L_ij<cut_off_distance: # account for interaction
-                            # Compute T_ij with broadcasting
-                            T_ij = BesselFunctions.H2e(diff_mat, k_0_vec[k] * L_ij) \
-                                    * np.exp(1j * diff_mat * alpha_ij)
-                        else: # ignore interaction
-                            T_ij = np.zeros_like(diff_mat)                
+        L_vals = L_mat[i_idx, j_idx]          
+        alpha_vals = alpha_mat[i_idx, j_idx]  
+        k0_vals = k_0_vec[k_idx]             
 
-                        # Assign transposed block
-                        T_global[i,j,:,:,k] = T_ij.transpose(1, 0, 2).squeeze()
+        kL_vals = k0_vals * L_vals           
+
+        # Transposed difference operator: (n - m) = -diff_mat
+        diff_T_3d = (-diff_mat)[:, :, None]
+
+        H_vals = BesselFunctions.H2e(diff_T_3d, kL_vals[None, None, :])
+        phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
+
+        T_active = H_vals * phase_vals  # Shape: (K, K, P)
+
+        # 5. Scatter active block evaluations back into global matrix
+        T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
 
         self.T_global = T_global
 
@@ -180,23 +217,13 @@ class GlobalData:
 
         self.E_global = E_global # independnet of frequency, so only has 2 dims
 
-    
 
-        
-    # Diffraction transfer matrix for general cylindrical wave form
     def assemble_global_D_matrix(self):
-
-        M = self.truncation_order
-        N_bodies = self.num_bodies
-        K = 2*M+1
-        N_omega = len(self.isolatedbody_list[0].wave_frequencies)
-
-        D_global = np.zeros((N_bodies, 1, K, K, N_omega),dtype=np.complex128)
-
-        for i, isolatedbody in enumerate(self.isolatedbody_list):
-            D_global[i,0,:,:,:] = isolatedbody.diffraction_transfer_matrix           
-
-        self.D_global = D_global
+        # Stack all matrices into shape (N_bodies, K, K, N_omega) and add singleton axis 1 -> (N_bodies, 1, K, K, N_omega)
+        self.D_global = np.stack(
+            [body.diffraction_transfer_matrix for body in self.isolatedbody_list], 
+            axis=0
+        )[:, np.newaxis, :, :, :]
 
     
     # Effective diffraction transfer matrix for plane wave form
@@ -239,56 +266,104 @@ class GlobalData:
 
         self.D_P_global = D_P_global
         
-    
+
     def assemble_global_ambient_radiated_wave_coefficients(self, global_T_matrix):
         M = self.truncation_order
         N = self.num_bodies
-        all_global_ambient_radiated_wave_coefficients = [] # each element is an array corresponding to a radiating WEC
-        name_dof_list = [] 
-        for i_rad, isolatedbody_rad in enumerate(self.isolatedbody_list): # radiating WEC
-            global_radiated_wave_coefficients = np.zeros((N*(2*M+1), len(isolatedbody_rad.radiating_dofs), len(isolatedbody_rad.wave_frequencies)), dtype=np.complex128) 
-            for j, radiating_dof in enumerate(isolatedbody_rad.radiating_dofs):
-                for k, omega in enumerate(isolatedbody_rad.wave_frequencies):
-                    name_dof_list.append((isolatedbody_rad.name, radiating_dof))
-                    local_radiated_wave_coefficient = isolatedbody_rad.radiated_wave_coefficients[:,j,k]
-                    for i_inf, isolatedbody_inf in enumerate(self.isolatedbody_list): # influenced WEC    
-                        if i_rad != i_inf: # otherwise, column of zero  
-                            global_radiated_wave_coefficients[i_inf*(2*M+1):(i_inf+1)*(2*M+1), j, k] = global_T_matrix[i_inf, i_rad, :, :, k] @ local_radiated_wave_coefficient                  
-                            # global_radiated_wave_coefficients[i_inf*(2*M+1):(i_inf+1)*(2*M+1), j, k] = global_T_matrix[(2*M+1)*i_inf:(2*M+1)*(i_inf+1), (2*M+1)*i_rad:(2*M+1)*(i_rad+1), k] @ local_radiated_wave_coefficient
-            all_global_ambient_radiated_wave_coefficients.append(global_radiated_wave_coefficients)
+        K = 2 * M + 1
+
+        all_global_ambient_radiated_wave_coefficients = []
+
+        for i_rad, isolatedbody_rad in enumerate(self.isolatedbody_list):
+            n_rad_dofs = len(isolatedbody_rad.radiating_dofs)
+            N_omega = isolatedbody_rad.wave_frequencies.shape[0]
+
+            # Shape: (K, n_rad_dofs, N_omega)
+            a_R_local = isolatedbody_rad.radiated_wave_coefficients
+
+            # Allocate global output array for this radiating body:
+            # Shape: (N * K, n_rad_dofs, N_omega)
+            coeff_global = np.zeros((N * K, n_rad_dofs, N_omega), dtype=np.complex128)
+
+            for i_inf in range(N):
+                if i_rad == i_inf:
+                    continue  # Remains zero block
+
+                # T_block shape: (K, K, N_omega)
+                T_block = global_T_matrix[i_inf, i_rad, :, :, :]
+
+                # Compute matrix-vector product across all DOFs (j) and Frequencies (k) simultaneously
+                # T_block: (m, n, k)  [m: output mode, n: input mode, k: frequency]
+                # a_R_local: (n, j, k) [n: input mode, j: radiating dof, k: frequency]
+                # Output: (m, j, k)    [m: output mode, j: radiating dof, k: frequency]
+                res_block = np.einsum('mnk,njk->mjk', T_block, a_R_local)
+
+                # Assign block to global matrix slice
+                r0 = i_inf * K
+                r1 = (i_inf + 1) * K
+                coeff_global[r0:r1, :, :] = res_block
+
+            all_global_ambient_radiated_wave_coefficients.append(coeff_global)
+
         self.a_A_R_global = all_global_ambient_radiated_wave_coefficients
-    
+
+
     def assemble_global_ambient_incident_wave_coefficients(self):
         betas = self.wave_directions
+        k_0_vec = self.wavenumbers
         M = self.truncation_order
-        k_0_vec = self.wavenumbers # assume all isolatedbodies have same omegas
         N = self.num_bodies
-        global_ambient_incident_wave_coefficients = np.zeros((N*(2*M+1), len(k_0_vec), len(betas)), dtype=np.complex128) 
-        for k, k_0 in enumerate(k_0_vec):
-            for j, beta in enumerate(betas):
-                for i, isolatedbody in enumerate(self.isolatedbody_list):
-                    global_ambient_incident_wave_coefficients[i*(2*M+1):(i+1)*(2*M+1), k, j] = IsolatedBodySolver.compute_plane_wave_coefficients(M=M, beta=beta, a=1, k_0=k_0, X=isolatedbody.X_location, Y=isolatedbody.Y_location)
-        self.a_A_I_global = global_ambient_incident_wave_coefficients
+        K = 2 * M + 1
 
+        # Extract all body coordinates into arrays
+        X_vec = np.array([body.X_location for body in self.isolatedbody_list])
+        Y_vec = np.array([body.Y_location for body in self.isolatedbody_list])
+
+        # Single vectorized call computing all bodies, modes, frequencies, and angles in parallel
+        coeff_4d = IsolatedBodySolver.compute_plane_wave_coefficients(
+            M=M, beta=betas, a=1, k_0=k_0_vec, X=X_vec, Y=Y_vec
+        )
+
+        # Reshape (N_bodies, K, N_omega, N_beta) -> (N_bodies * K, N_omega, N_beta)
+        self.a_A_I_global = coeff_4d.reshape(N * K, len(k_0_vec), len(betas))
+
+     
     def assemble_global_added_mass_and_radiation_damping(self):
-
-        A_list = []
-        B_list = []
+        num_omegas = self.wave_frequencies.shape[0]
         
-        num_omegas = len(self.wave_frequencies)
-        self.radiating_dofs = [isolatedbody.radiating_dofs for isolatedbody in self.isolatedbody_list]
-        self.influenced_dofs = self.radiating_dofs
-        tot_dofs = np.sum([len(isolatedbody.radiating_dofs) for isolatedbody in self.isolatedbody_list])  
-        cum_dofs = 0
-        for isolatedbody in self.isolatedbody_list:
-            cur_dofs = len(isolatedbody.radiating_dofs)           
-            A_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex128)
-            A_mat[cum_dofs:cum_dofs+cur_dofs,:,:] = isolatedbody.added_mass
-            B_mat = np.zeros((tot_dofs, cur_dofs, num_omegas),dtype=np.complex128)
-            B_mat[cum_dofs:cum_dofs+cur_dofs,:,:] = isolatedbody.radiation_damping
-            A_list.append(A_mat)
-            B_list.append(B_mat)
-            cum_dofs += cur_dofs
+        # 1. Extract radiating DOFs once
+        radiating_dofs = [body.radiating_dofs for body in self.isolatedbody_list]
+        self.radiating_dofs = radiating_dofs
+        self.influenced_dofs = radiating_dofs
+
+        # 2. Extract DOF counts per body and cumulative slice boundaries
+        dof_counts = np.array([len(dofs) for dofs in radiating_dofs], dtype=np.intp)
+        tot_dofs = int(dof_counts.sum())
+
+        row_starts = np.empty(len(dof_counts) + 1, dtype=np.intp)
+        row_starts[0] = 0
+        np.cumsum(dof_counts, out=row_starts[1:])
+
+        # 3. Pre-allocate output lists
+        N_bodies = len(self.isolatedbody_list)
+        A_list = [None] * N_bodies
+        B_list = [None] * N_bodies
+
+        # 4. Fill matrix blocks directly using slice bounds
+        # Note: Using float64 (change to complex128 only if complex values are required downstream)
+        dtype = np.float64  
+
+        for i, body in enumerate(self.isolatedbody_list):
+            r0, r1 = row_starts[i], row_starts[i + 1]
+            cur_dofs = dof_counts[i]
+
+            A_mat = np.zeros((tot_dofs, cur_dofs, num_omegas), dtype=dtype)
+            A_mat[r0:r1, :, :] = body.added_mass
+            A_list[i] = A_mat
+
+            B_mat = np.zeros((tot_dofs, cur_dofs, num_omegas), dtype=dtype)
+            B_mat[r0:r1, :, :] = body.radiation_damping
+            B_list[i] = B_mat
 
         self.A_global = A_list
         self.B_global = B_list
@@ -305,19 +380,34 @@ class GlobalData:
                                  ):
 
         # G_global N_DOF x (2*M+1)*N x N_omega
+        start = time.perf_counter()
         self.assemble_global_force_transfer_matrix() 
+        end = time.perf_counter()
+        print(f"G_global: {(end - start)} s")
 
         # T_global (2*M+1)*N x (2*M+1)*N x N_omega 
+        start = time.perf_counter()
         self.assemble_global_T_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off) 
+        end = time.perf_counter()
+        print(f"T_global: {(end - start)} s")
 
         # a_A_I_global (2*M+1)*N x N_omega x N_beta
+        start = time.perf_counter()
         self.assemble_global_ambient_incident_wave_coefficients() 
+        end = time.perf_counter()
+        print(f"a_A_I_global: {(end - start)} s")
         
         # a_A_R_global List of matrices (one per isolatedbody) of size (2*M+1)*N x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody
+        start = time.perf_counter()
         self.assemble_global_ambient_radiated_wave_coefficients(self.T_global) 
+        end = time.perf_counter()
+        print(f"a_A_R_global: {(end - start)} s")
 
         # A_global and B_global Lists of matrices (one per isolatedbody) of size N_tot_dofs x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody and N_tot_dofs is total num of dofs
+        start = time.perf_counter()
         self.assemble_global_added_mass_and_radiation_damping()
+        end = time.perf_counter()
+        print(f"a_A_R_global: {(end - start)} s")
 
         if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
             
@@ -426,12 +516,14 @@ class GlobalData:
         MBE_max_order=interactionsolver.MBE_max_order
         
         if MBE_max_order is None:
+            self.assemble_all_global_data(waveform=interactionsolver.waveform,
+                                            cut_off_distance=interactionsolver.cut_off_distance,
+                                            percent_decay_before_cut_off=interactionsolver.percent_decay_before_cut_off)
             interactionproblems = self._global_data_to_problems(waveform=waveform)
         
         elif MBE_max_order is not None:
-
+            self.assemble_global_added_mass_and_radiation_damping() # Needed for passive control
             num_bodies = self.num_bodies
-
             interactionproblems_for_all_orders = []
 
             for MBE_order in range(1,MBE_max_order+1):
