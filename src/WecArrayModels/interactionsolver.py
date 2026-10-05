@@ -754,6 +754,7 @@ class InteractionSolver:
                 # Get list of DOFs 
                 dof_list = globaldata.influenced_dofs
 
+            with self.tracker.monitor("global data to problems"):
                 # Generate list of interaction problems
                 interactionproblems = globaldata.global_data_to_problems(self)
                                                           
