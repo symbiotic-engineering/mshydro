@@ -754,6 +754,10 @@ class InteractionSolver:
                                 wave_directions=betas,
                                 num_bodies=N,
                                 truncation_order=M)  
+
+                globaldata.assemble_all_global_data(waveform=self.waveform,
+                                                cut_off_distance=self.cut_off_distance,
+                                                percent_decay_before_cut_off=self.percent_decay_before_cut_off)
             
                 # Generate list of interaction problems. Assembling the data is within this function
                 interactionproblems = globaldata.global_data_to_problems(self)

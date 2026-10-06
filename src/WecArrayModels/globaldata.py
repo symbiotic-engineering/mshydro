@@ -114,96 +114,7 @@ class GlobalData:
             G_global[r0:r1, c0:c1, :] = body.force_transfer_matrix
             
         self.G_global = G_global
-        
-    
-    # def assemble_global_T_matrix(self,
-    #                           cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
-    #                           percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
-
-    #     cutoff = cut_off_distance
-    #     percent_decay = percent_decay_before_cut_off
-
-    #     k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
-    #     N_omega = k_0_vec.shape[0]
-        
-    #     r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
-
-    #     X = np.asarray(self.X_locations) # Shape: (N_bodies,)
-    #     Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
-
-    #     M = self.truncation_order
-    #     N_bodies = self.num_bodies
-    #     K = 2 * M + 1
-
-    #     # 1. Pairwise spatial geometry (N_bodies, N_bodies)
-    #     dX = X[:, None] - X[None, :]  
-    #     dY = Y[:, None] - Y[None, :]  
-        
-    #     L_mat = np.hypot(dX, dY)        # L_ij matrix
-    #     alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
-
-    #     # Off-diagonal mask (i != j)
-    #     off_diag_mask = ~np.eye(N_bodies, dtype=bool)
-
-    #     # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
-    #     if percent_decay is not None:
-    #         # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
-    #         rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
-    #         env_val = BesselFunctions.H2eEnvelope(rk_prod)
-            
-    #         # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
-    #         cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
-            
-    #         # Broadcast across receiving bodies i (axis 0)
-    #         cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
-            
-    #     elif cutoff is not None:
-    #         # Properly create full 3D array for scalar or array cutoff
-    #         cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
-    #     else:
-    #         cutoff_dist_3d = None
-
-    #     # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
-    #     if cutoff_dist_3d is not None:
-    #         # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
-    #         interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
-    #     else:
-    #         interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
-
-    #     # Initialize full zero array
-    #     T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
-
-    #     # If no pairs are within cutoff, return all-zeros matrix immediately
-    #     if not np.any(interaction_mask):
-    #         self.T_global = T_global
-    #         return
-
-    #     # 4. Compute modes diff_mat: (K, K) where K = 2M+1
-    #     m_vals = np.arange(-M, M + 1)
-    #     diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
-
-    #     # Active interacting indices
-    #     i_idx, j_idx, k_idx = np.where(interaction_mask)
-
-    #     L_vals = L_mat[i_idx, j_idx]          
-    #     alpha_vals = alpha_mat[i_idx, j_idx]  
-    #     k0_vals = k_0_vec[k_idx]             
-
-    #     kL_vals = k0_vals * L_vals           
-
-    #     # Transposed difference operator: (n - m) = -diff_mat
-    #     diff_T_3d = (-diff_mat)[:, :, None]
-
-    #     H_vals = BesselFunctions.H2e(diff_T_3d, kL_vals[None, None, :])
-    #     phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
-
-    #     T_active = H_vals * phase_vals  # Shape: (K, K, P)
-
-    #     # 5. Scatter active block evaluations back into global matrix
-    #     T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
-
-    #     self.T_global = T_global
-
+       
     def assemble_global_T_matrix(self,
                                   cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
                                   percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
@@ -313,104 +224,6 @@ class GlobalData:
             T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
 
             self.T_global = T_global
-
-
-
-
-    # def assemble_global_T_matrix(self,
-    #                          cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
-    #                          percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
-    
-    #     cutoff = cut_off_distance
-    #     percent_decay = percent_decay_before_cut_off
-
-    #     k_0_vec = np.asarray(self.wavenumbers)  # (N_omega,)
-    #     N_omega = k_0_vec.shape[0]
-        
-    #     r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list])  # (N_bodies,)
-
-    #     X = np.asarray(self.X_locations)  # (N_bodies,)
-    #     Y = np.asarray(self.Y_locations)  # (N_bodies,)
-
-    #     M = self.truncation_order
-    #     N_bodies = self.num_bodies
-    #     K = 2 * M + 1
-
-    #     # 1. Pairwise spatial geometry (N_bodies, N_bodies)
-    #     dX = X[:, None] - X[None, :]  
-    #     dY = Y[:, None] - Y[None, :]  
-        
-    #     L_mat = np.hypot(dX, dY)         # L_ij matrix
-    #     alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
-
-    #     # Base 2D off-diagonal spatial mask
-    #     spatial_mask = ~np.eye(N_bodies, dtype=bool)
-
-    #     if percent_decay is not None:
-    #         rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
-    #         env_val = BesselFunctions.H2eEnvelope(rk_prod)
-    #         cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
-    #         interaction_mask = (L_mat[:, :, None] < cutoff_mat[None, :, :]) & spatial_mask[:, :, None]
-
-    #     elif cutoff is not None:
-    #         spatial_cutoff_mask = (L_mat < cutoff) & spatial_mask
-    #         interaction_mask = np.broadcast_to(spatial_cutoff_mask[:, :, None], (N_bodies, N_bodies, N_omega))
-
-    #     else:
-    #         interaction_mask = np.broadcast_to(spatial_mask[:, :, None], (N_bodies, N_bodies, N_omega))
-
-    #     T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
-
-    #     if not np.any(interaction_mask):
-    #         self.T_global = T_global
-    #         return
-
-    #     # Extract active interaction pairs
-    #     i_idx, j_idx, k_idx = np.where(interaction_mask)
-
-    #     L_vals = L_mat[i_idx, j_idx] 
-    #     alpha_vals = alpha_mat[i_idx, j_idx] 
-    #     k0_vals = k_0_vec[k_idx] 
-    #     kL_vals = k0_vals * L_vals 
-
-    #     # --- CORRECTION 1: Exact (n - m) indexing ---
-    #     m_vals = np.arange(-M, M + 1)
-    #     # n_minus_m matrix where entry (i, j) is m_vals[i] - m_vals[j]
-    #     n_minus_m = m_vals[:, None] - m_vals[None, :]  # Shape: (K, K)
-
-    #     # Orders required: 0 to 2*M
-    #     orders = np.arange(2 * M + 1)  # Shape: (2M+1,)
-        
-    #     # Evaluate non-negative orders
-    #     H_pos = hankel2e(orders[:, None], kL_vals[None, :]) * np.exp(-1j * kL_vals[None, :])
-        
-    #     # Negative orders: H_{-k}(z) = (-1)^k * H_k(z)
-    #     sign_factors = np.power(-1.0, orders)  # (2M+1,)
-    #     H_neg = H_pos[1:] * sign_factors[1:, None]
-        
-    #     # Index 0 corresponds to order -2M, index 2M is order 0, index 4M is order +2M
-    #     H_diff_lookup = np.concatenate((H_neg[::-1], H_pos), axis=0)  # Shape: (4M+1, P)
-
-    #     # Shift n_minus_m by +2M so values in [-2M, 2M] map to array indices [0, 4M]
-    #     diff_idx = n_minus_m + 2 * M
-
-    #     # Lookup precomputed Hankel values: Shape (K, K, P)
-    #     H_vals = H_diff_lookup[diff_idx, :]
-
-    #     # --- CORRECTION 2: Exact Phase Factorization ---
-    #     # exp(i * (n - m) * alpha) = exp(i * n * alpha) * exp(-i * m * alpha)
-    #     exp_pos = np.exp(1j * m_vals[:, None] * alpha_vals[None, :])   # exp(i * n * alpha)
-    #     exp_neg = np.exp(-1j * m_vals[:, None] * alpha_vals[None, :])  # exp(-i * m * alpha)
-    #     phase_vals = exp_pos[:, None, :] * exp_neg[None, :, :]         # Shape (K, K, P)
-
-    #     # Combine and transpose to match output structure (P, K, K)
-    #     T_active = np.moveaxis(H_vals * phase_vals, -1, 0)
-
-    #     # Scatter back into global tensor
-    #     T_global[i_idx, j_idx, :, :, k_idx] = T_active
-
-    #     self.T_global = T_global
-
 
 
     # Effective coordinate transformation matrix for plane wave form
@@ -593,7 +406,7 @@ class GlobalData:
         end = time.perf_counter()
         print(f"G_global: {(end - start)} s")
 
-        # T_global (2*M+1)*N x (2*M+1)*N x N_omega 
+        # T_global N x N x (2*M+1) x (2*M+1) x N_omega 
         start = time.perf_counter()
         self.assemble_global_T_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off) 
         end = time.perf_counter()
@@ -619,15 +432,15 @@ class GlobalData:
 
         if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
             
-            # D_global (2*M+1)*N x (2*M+1)*N x N_omega
+            # D_global (N_bodies, 1, K, K, N_omega)
             self.assemble_global_D_matrix()
         
         elif waveform == 'plane': # plane wave form for scattered and radiated waves
 
-            # E_global (2*M+1)*N x (N-1)*N, independent of frequency
+            # E_global 1 x N x (2*M+1) x (N-1), independent of frequency
             self.assemble_global_E_matrix()
 
-            # D_P_global (N-1)*N x (2*M+1)*N x N_omega
+            # D_P_global (N, N-1, K, N_omega)
             self.assemble_global_D_P_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off)
 
 
@@ -724,13 +537,9 @@ class GlobalData:
         MBE_max_order=interactionsolver.MBE_max_order
         
         if MBE_max_order is None:
-            self.assemble_all_global_data(waveform=interactionsolver.waveform,
-                                            cut_off_distance=interactionsolver.cut_off_distance,
-                                            percent_decay_before_cut_off=interactionsolver.percent_decay_before_cut_off)
             interactionproblems = self._global_data_to_problems(waveform=waveform)
         
         elif MBE_max_order is not None:
-            self.assemble_global_added_mass_and_radiation_damping() # Needed for passive control
             num_bodies = self.num_bodies
             interactionproblems_for_all_orders = []
 
@@ -760,7 +569,7 @@ class GlobalData:
         list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)        
 
         for isolated_body_indices in list_of_isolated_body_indices:
-            global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices, interactionsolver)
+            global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices,interactionsolver.waveform)
             list_of_global_data.append(global_data)
 
         return list_of_global_data   
@@ -768,7 +577,7 @@ class GlobalData:
 
 
     # method for generating assemble_global_data_for_MBE(num_bodies, isolated_body_indices)
-    def assemble_global_data_for_MBE(self, MBE_order, isolated_body_indices, interactionsolver):
+    def assemble_global_data_for_MBE(self, MBE_order, isolated_body_indices, waveform):
 
         # info for full array problem (quantities in self are for full array for this method)
         isolatedbody_list_old = self.isolatedbody_list
@@ -782,7 +591,7 @@ class GlobalData:
         Y_locations_new = [Y_locations_old[i] for i in isolated_body_indices]
         orientation_angles_new = [orientation_angles_old[i] for i in isolated_body_indices]
 
-        globaldata = GlobalData(isolatedbody_list=isolatedbody_list_new,
+        globaldata_MBE_group = GlobalData(isolatedbody_list=isolatedbody_list_new,
                             X_locations=X_locations_new,
                             Y_locations=Y_locations_new,
                             orientation_angles=orientation_angles_new,
@@ -793,10 +602,117 @@ class GlobalData:
                             truncation_order=self.truncation_order,
                             MBE_order=MBE_order,
                             MBE_body_indices=isolated_body_indices)
+
+        # Must slice global data for entire array (contained in self) to be just for each MBE group.
+        # Doing this avoids repeating computations (via globaldata.assemble_all_global_data) unnessisarily.
+        globaldata_MBE_group.slice_for_MBE_group(self, isolated_body_indices, waveform)
+
+        return globaldata_MBE_group
+
+    
+
+    def slice_for_MBE_group(self, globaldata_full_array, isolated_body_indices, waveform):
+
+        N_omega = globaldata_full_array.wave_frequencies
+        N_beta = globaldata_full_array.wave_directions
+        M = globaldata_full_array.truncation_order
+        block_width = 2 * M + 1
         
-        globaldata.assemble_all_global_data(waveform=interactionsolver.waveform,
-                                        cut_off_distance=interactionsolver.cut_off_distance,
-                                        percent_decay_before_cut_off=interactionsolver.percent_decay_before_cut_off)
+
+        # Full array
+        N_inf_dofs_full_array = np.array([len(body.influenced_dofs) for body in globaldata_full_array.isolatedbody_list])
+        cum_N_inf_dofs_full_array = np.cumsum(N_inf_dofs_full_array)
+        G_width_full_array = block_width * len(globaldata_full_array.isolatedbody_list)
+
+        # Sub array
+        N_inf_dofs_group = np.array([len(body.influenced_dofs) for body in self.isolatedbody_list])
+        cum_N_inf_dofs_group = np.cumsum(N_inf_dofs_group)
+        N_group = len(self.isolatedbody_list)
+        G_width_group = block_width * N_group
+        N_inf_dofs_group = np.sum(N_inf_dofs_group)
+
+        # G_global N_DOF x (2*M+1)*N x N_omega
+        G_global_group = np.zeros((N_inf_dofs_group, G_width_group, N_omega), dtype=np.complex128)
+        for i, ind in enumerate(isolated_body_indices):
+            G_global_group[cum_N_inf_dofs_group[i]:cum_N_inf_dofs_group[i+1],block_width*i:block_width*(i+1),:] = globaldata_full_array.G_global[cum_N_inf_dofs_full_array[ind]:cum_N_inf_dofs_full_array[ind+1],
+                                                                 block_width*ind:block_width*(ind+1),:]
+        self.G_global = G_global_group
+
+        # T_global N x N x (2*M+1) x (2*M+1) x N_omega 
+        T_global_group = np.zeros((N_group, N_group, block_width, block_width, N_omega), dtype=np.complex128)
+        for i, ind in enumerate(isolated_body_indices):
+            for j, jnd in enumerate(isolated_body_indices):
+                if i!=j:
+                    T_global_group[i,j,:,:,:] = globaldata_full_array.T_global[ind,jnd,:,:,:]
+        self.T_global = T_global_group
+
+        # a_A_I_global (2*M+1)*N x N_omega x N_beta
+        a_A_I_global_group = np.zeros((G_width_group, N_omega, N_beta), dtype=np.complex128)
+        for i, ind in enumerate(isolated_body_indices):
+            a_A_I_global_group[block_width*i:block_width*(i+1),:,:] = globaldata_full_array.a_A_I_global[block_width*ind:block_width*(ind+1),:,:] 
+        self.a_A_I_global = a_A_I_global_group
+        
+        # a_A_R_global List of matrices (one per isolatedbody) of size (2*M+1)*N x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody
+        a_A_R_global_group = [None] * N_group
+        for i, ind in enumerate(isolated_body_indices):
+            a_A_R_global_group.append(globaldata_full_array.a_A_R_global[ind])
+        self.a_A_R_global = a_A_R_global_group
+
+        # A_global and B_global Lists of matrices (one per isolatedbody) of size N_tot_dofs x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody and N_tot_dofs is total num of dofs
+        A_list_group = [None] * N_group
+        B_list_group = [None] * N_group
+        for i, ind in enumerate(isolated_body_indices):
+            A_list_group = globaldata_full_array.A_global[ind]
+            B_list_group = globaldata_full_array.B_global[ind]
+        self.A_global = A_list_group
+        self.B_global = B_list_group
 
 
-        return globaldata
+        if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
+            
+            # D_global (N_bodies, 1, K, K, N_omega)
+            D_global_group = np.zeros((N_group, 1, G_width_group, G_width_group, N_omega), dtype=np.complex128)
+            for i, ind in enumerate(isolated_body_indices):
+                D_global_group[i,:,:,:,:] = globaldata_full_array.D_global[ind,:,:,:,:]
+
+            self.D_global = D_global_group
+        
+        elif waveform == 'plane': # plane wave form for scattered and radiated waves
+
+            # E_global 1 x N x (2*M+1) x (N-1), independent of frequency
+            E_global_group = np.zeros((1, N_group, block_width, N_group-1), dtype=np.complex128)
+            for i, ind in enumerate(isolated_body_indices):
+                for j, jnd in enumerate(isolated_body_indices):
+                    if ind!=jnd:
+                        if jnd>ind:
+                            jnd_mod = jnd-1
+                        else:
+                            jnd_mod = jnd
+                        if j>i:
+                            j_mod = j-1
+                        else:
+                            j_mod = j
+                        E_global_group[:,i,:,j_mod] = globaldata_full_array.E_global[:,ind,:,jnd_mod]
+
+            self.E_global = E_global_group
+
+
+
+            # D_P_global (N, N-1, K, N_omega)
+            D_P_global_group = np.zeros((N_group, N_group-1, block_width, N_omega), dtype=np.complex128)
+            for i, ind in enumerate(isolated_body_indices):
+                for j, jnd in enumerate(isolated_body_indices):
+                    if ind!=jnd:
+                        if jnd>ind:
+                            jnd_mod = jnd-1
+                        else:
+                            jnd_mod = jnd
+                        if j>i:
+                            j_mod = j-1
+                        else:
+                            j_mod = j
+                        D_P_global_group[i,j_mod,:,:] = globaldata_full_array.D_P_global[ind,jnd_mod,:,:] 
+
+            self.D_P_global = D_P_global_group
+
+
