@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.linalg import lu_factor, lu_solve
+from scipy.special import hankel2e
 from .planewaveapproximation import PlaneWaveApproximation
 from .defaultvalues import (_default_environment_settings,
                             _default_isolated_body_solver_settings,
@@ -115,93 +116,300 @@ class GlobalData:
         self.G_global = G_global
         
     
+    # def assemble_global_T_matrix(self,
+    #                           cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+    #                           percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+
+    #     cutoff = cut_off_distance
+    #     percent_decay = percent_decay_before_cut_off
+
+    #     k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
+    #     N_omega = k_0_vec.shape[0]
+        
+    #     r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
+
+    #     X = np.asarray(self.X_locations) # Shape: (N_bodies,)
+    #     Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
+
+    #     M = self.truncation_order
+    #     N_bodies = self.num_bodies
+    #     K = 2 * M + 1
+
+    #     # 1. Pairwise spatial geometry (N_bodies, N_bodies)
+    #     dX = X[:, None] - X[None, :]  
+    #     dY = Y[:, None] - Y[None, :]  
+        
+    #     L_mat = np.hypot(dX, dY)        # L_ij matrix
+    #     alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
+
+    #     # Off-diagonal mask (i != j)
+    #     off_diag_mask = ~np.eye(N_bodies, dtype=bool)
+
+    #     # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
+    #     if percent_decay is not None:
+    #         # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
+    #         rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
+    #         env_val = BesselFunctions.H2eEnvelope(rk_prod)
+            
+    #         # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
+    #         cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
+            
+    #         # Broadcast across receiving bodies i (axis 0)
+    #         cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
+            
+    #     elif cutoff is not None:
+    #         # Properly create full 3D array for scalar or array cutoff
+    #         cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
+    #     else:
+    #         cutoff_dist_3d = None
+
+    #     # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
+    #     if cutoff_dist_3d is not None:
+    #         # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
+    #         interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
+    #     else:
+    #         interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+
+    #     # Initialize full zero array
+    #     T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
+
+    #     # If no pairs are within cutoff, return all-zeros matrix immediately
+    #     if not np.any(interaction_mask):
+    #         self.T_global = T_global
+    #         return
+
+    #     # 4. Compute modes diff_mat: (K, K) where K = 2M+1
+    #     m_vals = np.arange(-M, M + 1)
+    #     diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
+
+    #     # Active interacting indices
+    #     i_idx, j_idx, k_idx = np.where(interaction_mask)
+
+    #     L_vals = L_mat[i_idx, j_idx]          
+    #     alpha_vals = alpha_mat[i_idx, j_idx]  
+    #     k0_vals = k_0_vec[k_idx]             
+
+    #     kL_vals = k0_vals * L_vals           
+
+    #     # Transposed difference operator: (n - m) = -diff_mat
+    #     diff_T_3d = (-diff_mat)[:, :, None]
+
+    #     H_vals = BesselFunctions.H2e(diff_T_3d, kL_vals[None, None, :])
+    #     phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
+
+    #     T_active = H_vals * phase_vals  # Shape: (K, K, P)
+
+    #     # 5. Scatter active block evaluations back into global matrix
+    #     T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
+
+    #     self.T_global = T_global
+
     def assemble_global_T_matrix(self,
-                              cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
-                              percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
-
-        cutoff = cut_off_distance
-        percent_decay = percent_decay_before_cut_off
-
-        k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
-        N_omega = k_0_vec.shape[0]
-        
-        r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
-
-        X = np.asarray(self.X_locations) # Shape: (N_bodies,)
-        Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
-
-        M = self.truncation_order
-        N_bodies = self.num_bodies
-        K = 2 * M + 1
-
-        # 1. Pairwise spatial geometry (N_bodies, N_bodies)
-        dX = X[:, None] - X[None, :]  
-        dY = Y[:, None] - Y[None, :]  
-        
-        L_mat = np.hypot(dX, dY)        # L_ij matrix
-        alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
-
-        # Off-diagonal mask (i != j)
-        off_diag_mask = ~np.eye(N_bodies, dtype=bool)
-
-        # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
-        if percent_decay is not None:
-            # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
-            rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
-            env_val = BesselFunctions.H2eEnvelope(rk_prod)
+                                  cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+                                  percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+    
+            cutoff = cut_off_distance
+            percent_decay = percent_decay_before_cut_off
+    
+            k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
+            N_omega = k_0_vec.shape[0]
             
-            # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
-            cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
+            r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
+    
+            X = np.asarray(self.X_locations) # Shape: (N_bodies,)
+            Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
+    
+            M = self.truncation_order
+            N_bodies = self.num_bodies
+            K = 2 * M + 1
+    
+            # 1. Pairwise spatial geometry (N_bodies, N_bodies)
+            dX = X[:, None] - X[None, :]  
+            dY = Y[:, None] - Y[None, :]  
             
-            # Broadcast across receiving bodies i (axis 0)
-            cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
+            L_mat = np.hypot(dX, dY)        # L_ij matrix
+            alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
+    
+            # Off-diagonal mask (i != j)
+            off_diag_mask = ~np.eye(N_bodies, dtype=bool)
+    
+            # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
+            if percent_decay is not None:
+                # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
+                rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
+                env_val = BesselFunctions.H2eEnvelope(rk_prod)
+                
+                # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
+                cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
+                
+                # Broadcast across receiving bodies i (axis 0)
+                cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
+                
+            elif cutoff is not None:
+                # Properly create full 3D array for scalar or array cutoff
+                cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
+            else:
+                cutoff_dist_3d = None
+    
+            # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
+            if cutoff_dist_3d is not None:
+                # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
+                interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
+            else:
+                interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+    
+            # Initialize full zero array
+            T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
+    
+            # If no pairs are within cutoff, return all-zeros matrix immediately
+            if not np.any(interaction_mask):
+                self.T_global = T_global
+                return
+    
+            # 4. Compute modes diff_mat: (K, K) where K = 2M+1
+            m_vals = np.arange(-M, M + 1)
+            diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
+
+            # Active interacting indices
+            i_idx, j_idx, k_idx = np.where(interaction_mask)
+
+            L_vals = L_mat[i_idx, j_idx]          
+            alpha_vals = alpha_mat[i_idx, j_idx]  
+            k0_vals = k_0_vec[k_idx]             
+
+            kL_vals = k0_vals * L_vals           
+
+            # Transposed difference operator: (n - m) = -diff_mat
+            diff_T_3d = (-diff_mat)[:, :, None]  # Shape: (K, K, 1)
+
+            # --- OPTIMIZED HANKEL EVALUATION WITH NEGATIVE REFLECTION ---
+            # 1. Non-negative orders only: [0, 1, ..., 2M] (Length: 2M + 1)
+            pos_orders = np.arange(0, 2 * M + 1)  # Shape: (2M+1,)
             
-        elif cutoff is not None:
-            # Properly create full 3D array for scalar or array cutoff
-            cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
-        else:
-            cutoff_dist_3d = None
+            # 2. Compute Hankel values ONLY for non-negative orders: (2M+1, P)
+            H_pos = BesselFunctions.H2e(pos_orders[:, None], kL_vals[None, :])
+            
+            # 3. Reflect for negative orders: H_{-n}(z) = (-1)^n * H_n(z)
+            # Orders 1 to 2M flipped with alternating signs for orders -1 to -2M
+            sign_factors = np.power(-1.0, pos_orders[1:])[:, None]  # Shape: (2M, 1)
+            H_neg = H_pos[1:] * sign_factors                        # Shape: (2M, P)
+            
+            # 4. Concatenate to build full range [-2M, ..., 0, ..., +2M] (Length: 4M + 1)
+            # H_neg[::-1] flips -1..-2M into order -2M..-1
+            H_unique = np.concatenate((H_neg[::-1], H_pos), axis=0)  # Shape: (4M+1, P)
 
-        # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
-        if cutoff_dist_3d is not None:
-            # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
-            interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
-        else:
-            interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+            # 5. Map (-diff_mat) values in [-2M, 2M] to indices in [0, 4M]
+            lookup_indices = (-diff_mat) + 2 * M  # Shape: (K, K)
+            
+            # 6. Gather Hankel values to (K, K, P) matrix structure
+            H_vals = H_unique[lookup_indices, :]
 
-        # Initialize full zero array
-        T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
+            # Exact phase calculation matching original
+            phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
 
-        # If no pairs are within cutoff, return all-zeros matrix immediately
-        if not np.any(interaction_mask):
+            T_active = H_vals * phase_vals  # Shape: (K, K, P)
+
+            # 5. Scatter active block evaluations back into global matrix
+            T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
+
             self.T_global = T_global
-            return
 
-        # 4. Compute modes diff_mat: (K, K) where K = 2M+1
-        m_vals = np.arange(-M, M + 1)
-        diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
 
-        # Active interacting indices
-        i_idx, j_idx, k_idx = np.where(interaction_mask)
 
-        L_vals = L_mat[i_idx, j_idx]          
-        alpha_vals = alpha_mat[i_idx, j_idx]  
-        k0_vals = k_0_vec[k_idx]             
 
-        kL_vals = k0_vals * L_vals           
+    # def assemble_global_T_matrix(self,
+    #                          cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+    #                          percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+    
+    #     cutoff = cut_off_distance
+    #     percent_decay = percent_decay_before_cut_off
 
-        # Transposed difference operator: (n - m) = -diff_mat
-        diff_T_3d = (-diff_mat)[:, :, None]
+    #     k_0_vec = np.asarray(self.wavenumbers)  # (N_omega,)
+    #     N_omega = k_0_vec.shape[0]
+        
+    #     r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list])  # (N_bodies,)
 
-        H_vals = BesselFunctions.H2e(diff_T_3d, kL_vals[None, None, :])
-        phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
+    #     X = np.asarray(self.X_locations)  # (N_bodies,)
+    #     Y = np.asarray(self.Y_locations)  # (N_bodies,)
 
-        T_active = H_vals * phase_vals  # Shape: (K, K, P)
+    #     M = self.truncation_order
+    #     N_bodies = self.num_bodies
+    #     K = 2 * M + 1
 
-        # 5. Scatter active block evaluations back into global matrix
-        T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
+    #     # 1. Pairwise spatial geometry (N_bodies, N_bodies)
+    #     dX = X[:, None] - X[None, :]  
+    #     dY = Y[:, None] - Y[None, :]  
+        
+    #     L_mat = np.hypot(dX, dY)         # L_ij matrix
+    #     alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
 
-        self.T_global = T_global
+    #     # Base 2D off-diagonal spatial mask
+    #     spatial_mask = ~np.eye(N_bodies, dtype=bool)
+
+    #     if percent_decay is not None:
+    #         rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
+    #         env_val = BesselFunctions.H2eEnvelope(rk_prod)
+    #         cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
+    #         interaction_mask = (L_mat[:, :, None] < cutoff_mat[None, :, :]) & spatial_mask[:, :, None]
+
+    #     elif cutoff is not None:
+    #         spatial_cutoff_mask = (L_mat < cutoff) & spatial_mask
+    #         interaction_mask = np.broadcast_to(spatial_cutoff_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+
+    #     else:
+    #         interaction_mask = np.broadcast_to(spatial_mask[:, :, None], (N_bodies, N_bodies, N_omega))
+
+    #     T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
+
+    #     if not np.any(interaction_mask):
+    #         self.T_global = T_global
+    #         return
+
+    #     # Extract active interaction pairs
+    #     i_idx, j_idx, k_idx = np.where(interaction_mask)
+
+    #     L_vals = L_mat[i_idx, j_idx] 
+    #     alpha_vals = alpha_mat[i_idx, j_idx] 
+    #     k0_vals = k_0_vec[k_idx] 
+    #     kL_vals = k0_vals * L_vals 
+
+    #     # --- CORRECTION 1: Exact (n - m) indexing ---
+    #     m_vals = np.arange(-M, M + 1)
+    #     # n_minus_m matrix where entry (i, j) is m_vals[i] - m_vals[j]
+    #     n_minus_m = m_vals[:, None] - m_vals[None, :]  # Shape: (K, K)
+
+    #     # Orders required: 0 to 2*M
+    #     orders = np.arange(2 * M + 1)  # Shape: (2M+1,)
+        
+    #     # Evaluate non-negative orders
+    #     H_pos = hankel2e(orders[:, None], kL_vals[None, :]) * np.exp(-1j * kL_vals[None, :])
+        
+    #     # Negative orders: H_{-k}(z) = (-1)^k * H_k(z)
+    #     sign_factors = np.power(-1.0, orders)  # (2M+1,)
+    #     H_neg = H_pos[1:] * sign_factors[1:, None]
+        
+    #     # Index 0 corresponds to order -2M, index 2M is order 0, index 4M is order +2M
+    #     H_diff_lookup = np.concatenate((H_neg[::-1], H_pos), axis=0)  # Shape: (4M+1, P)
+
+    #     # Shift n_minus_m by +2M so values in [-2M, 2M] map to array indices [0, 4M]
+    #     diff_idx = n_minus_m + 2 * M
+
+    #     # Lookup precomputed Hankel values: Shape (K, K, P)
+    #     H_vals = H_diff_lookup[diff_idx, :]
+
+    #     # --- CORRECTION 2: Exact Phase Factorization ---
+    #     # exp(i * (n - m) * alpha) = exp(i * n * alpha) * exp(-i * m * alpha)
+    #     exp_pos = np.exp(1j * m_vals[:, None] * alpha_vals[None, :])   # exp(i * n * alpha)
+    #     exp_neg = np.exp(-1j * m_vals[:, None] * alpha_vals[None, :])  # exp(-i * m * alpha)
+    #     phase_vals = exp_pos[:, None, :] * exp_neg[None, :, :]         # Shape (K, K, P)
+
+    #     # Combine and transpose to match output structure (P, K, K)
+    #     T_active = np.moveaxis(H_vals * phase_vals, -1, 0)
+
+    #     # Scatter back into global tensor
+    #     T_global[i_idx, j_idx, :, :, k_idx] = T_active
+
+    #     self.T_global = T_global
 
 
 
@@ -407,7 +615,7 @@ class GlobalData:
         start = time.perf_counter()
         self.assemble_global_added_mass_and_radiation_damping()
         end = time.perf_counter()
-        print(f"a_A_R_global: {(end - start)} s")
+        print(f"A_global and B_global: {(end - start)} s")
 
         if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
             
