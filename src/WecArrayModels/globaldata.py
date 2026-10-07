@@ -613,26 +613,31 @@ class GlobalData:
 
     def slice_for_MBE_group(self, globaldata_full_array, isolated_body_indices, waveform):
 
-        N_omega = globaldata_full_array.wave_frequencies
-        N_beta = globaldata_full_array.wave_directions
+        N_omega = len(globaldata_full_array.wave_frequencies)
+        N_beta = len(globaldata_full_array.wave_directions)
         M = globaldata_full_array.truncation_order
         block_width = 2 * M + 1
         
 
         # Full array
         N_inf_dofs_full_array = np.array([len(body.influenced_dofs) for body in globaldata_full_array.isolatedbody_list])
-        cum_N_inf_dofs_full_array = np.cumsum(N_inf_dofs_full_array)
+        cum_N_inf_dofs_full_array = np.empty(len(N_inf_dofs_full_array) + 1, dtype=np.intp)
+        cum_N_inf_dofs_full_array[0] = 0
+        np.cumsum(N_inf_dofs_full_array, out=cum_N_inf_dofs_full_array[1:])
+
         G_width_full_array = block_width * len(globaldata_full_array.isolatedbody_list)
 
         # Sub array
         N_inf_dofs_group = np.array([len(body.influenced_dofs) for body in self.isolatedbody_list])
-        cum_N_inf_dofs_group = np.cumsum(N_inf_dofs_group)
+        cum_N_inf_dofs_group = np.empty(len(N_inf_dofs_group) + 1, dtype=np.intp)
+        cum_N_inf_dofs_group[0] = 0
+        np.cumsum(N_inf_dofs_group, out=cum_N_inf_dofs_group[1:])
         N_group = len(self.isolatedbody_list)
         G_width_group = block_width * N_group
-        N_inf_dofs_group = np.sum(N_inf_dofs_group)
+        N_inf_dofs_group_tot = np.sum(N_inf_dofs_group)
 
         # G_global N_DOF x (2*M+1)*N x N_omega
-        G_global_group = np.zeros((N_inf_dofs_group, G_width_group, N_omega), dtype=np.complex128)
+        G_global_group = np.zeros((N_inf_dofs_group_tot, G_width_group, N_omega), dtype=np.complex128)
         for i, ind in enumerate(isolated_body_indices):
             G_global_group[cum_N_inf_dofs_group[i]:cum_N_inf_dofs_group[i+1],block_width*i:block_width*(i+1),:] = globaldata_full_array.G_global[cum_N_inf_dofs_full_array[ind]:cum_N_inf_dofs_full_array[ind+1],
                                                                  block_width*ind:block_width*(ind+1),:]
@@ -655,26 +660,43 @@ class GlobalData:
         # a_A_R_global List of matrices (one per isolatedbody) of size (2*M+1)*N x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody
         a_A_R_global_group = [None] * N_group
         for i, ind in enumerate(isolated_body_indices):
-            a_A_R_global_group.append(globaldata_full_array.a_A_R_global[ind])
+            N_rad_dofs_group = N_inf_dofs_full_array[ind]
+            a_A_R_global_group[i] = np.zeros((G_width_group, N_rad_dofs_group, N_omega), dtype=np.complex128)
+            for j, jnd in enumerate(isolated_body_indices):
+                if i!=j:
+                    a_A_R_global_group[i][block_width*j:block_width*(j+1),:,:] = globaldata_full_array.a_A_R_global[ind][block_width*jnd:block_width*(jnd+1),
+                                                                                                                        :,
+                                                                                                                        :]
         self.a_A_R_global = a_A_R_global_group
 
         # A_global and B_global Lists of matrices (one per isolatedbody) of size N_tot_dofs x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody and N_tot_dofs is total num of dofs
         A_list_group = [None] * N_group
         B_list_group = [None] * N_group
+        rad_dofs_group = [None] * N_group
+        inf_dofs_group = [None] * N_group
         for i, ind in enumerate(isolated_body_indices):
-            A_list_group = globaldata_full_array.A_global[ind]
-            B_list_group = globaldata_full_array.B_global[ind]
+            N_rad_dofs_group = N_inf_dofs_full_array[ind]
+            A_list_group[i] = np.zeros((N_inf_dofs_group_tot, N_rad_dofs_group, N_omega), dtype=np.complex128)
+            B_list_group[i] = np.zeros((N_inf_dofs_group_tot, N_rad_dofs_group, N_omega), dtype=np.complex128)
+
+            A_list_group[i][cum_N_inf_dofs_group[i]:cum_N_inf_dofs_group[i+1],:,:] = globaldata_full_array.A_global[ind][cum_N_inf_dofs_full_array[ind]:cum_N_inf_dofs_full_array[ind+1],
+                                                                                                                         :,:]
+            B_list_group[i][cum_N_inf_dofs_group[i]:cum_N_inf_dofs_group[i+1],:,:] = globaldata_full_array.B_global[ind][cum_N_inf_dofs_full_array[ind]:cum_N_inf_dofs_full_array[ind+1],
+                                                                                                                         :,:]
+            rad_dofs_group[i] = globaldata_full_array.radiating_dofs[ind]
+            inf_dofs_group[i] = globaldata_full_array.influenced_dofs[ind]
+
         self.A_global = A_list_group
         self.B_global = B_list_group
-
+        self.radiating_dofs = rad_dofs_group
+        self.influenced_dofs = inf_dofs_group
 
         if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
             
             # D_global (N_bodies, 1, K, K, N_omega)
-            D_global_group = np.zeros((N_group, 1, G_width_group, G_width_group, N_omega), dtype=np.complex128)
+            D_global_group = np.zeros((N_group, 1, block_width, block_width, N_omega), dtype=np.complex128)
             for i, ind in enumerate(isolated_body_indices):
                 D_global_group[i,:,:,:,:] = globaldata_full_array.D_global[ind,:,:,:,:]
-
             self.D_global = D_global_group
         
         elif waveform == 'plane': # plane wave form for scattered and radiated waves

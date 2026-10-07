@@ -260,6 +260,8 @@ class InteractionSolver:
 
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
+                print(f"A_vec {A_vec.shape}")
+                print(f" vec {self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global).shape}")
                 force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveRadiationInteractionResult(
                     interactionproblem=interactionproblem,
