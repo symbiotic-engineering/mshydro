@@ -1,4 +1,4 @@
-name: pymultiscathydro
+name: mshydro
 channels:
   - conda-forge
   - defaults
