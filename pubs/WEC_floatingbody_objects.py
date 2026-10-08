@@ -47,12 +47,6 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     if "float Heave" in dofs:
         float_fb.add_translation_dof(name='Heave')
 
-    # show
-    # float_fb.show_matplotlib()
-
-    # interactive, close pop-up image before being able to continue running the notebook
-    # float_fb.show()
-
     # mesh
     r1_spar = 6/2  # spar radius [m]
     r2_spar = 30/2  # plate radius [m]
@@ -123,6 +117,10 @@ def RM5_floatingbody(mesh_size_factor = 0.3,
     RM5_width = 29  # [m]
     RM5_height = 19  # [m]
     RM5_thickness = 3  # [m] this is a rough approximation
+    kg_per_ton = 907.185
+    RM5_mass = (428 + 72)*kg_per_ton # [kg]
+    RM5_Ixx = 17328*kg_per_ton # [kg m**2] (about COM)
+    RM5_COM = np.array([0.0,0.0,-11.4]) # [m]
     with pygmsh.occ.Geometry() as geom:
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)
         flap = geom.add_box(
@@ -143,14 +141,14 @@ def RM5_floatingbody(mesh_size_factor = 0.3,
 
     # floating body
     RM5_fb = cpt.FloatingBody(mesh=mesh_obj, lid_mesh=lid_mesh, name="RM5")
-    RM5_fb.center_of_mass = np.array([0.0,0.0,-RM5_height/2])
+    RM5_fb.center_of_mass = RM5_COM
     RM5_fb.rotation_center = np.array([0.0,0.0,-RM5_height])
 
     RM5_fb.add_rotation_dof(name='Roll')
 
     RM5_fb=RM5_fb.keep_immersed_part()
     RM5_fb.hydrostatics = RM5_fb.compute_hydrostatics(rho=rho,g=g)
-    RM5_fb.hydrostatics["mass_moment_of_inertia"] = (1/12)*RM5_fb.hydrostatics['disp_mass']*(RM5_height**2) + RM5_fb.hydrostatics['disp_mass']*(RM5_height/2)**2
+    RM5_fb.hydrostatics["mass_moment_of_inertia"] = RM5_Ixx + RM5_mass*(RM5_height-np.abs(RM5_COM[2]))**2
 
 
     if show_plot:
