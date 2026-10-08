@@ -258,9 +258,7 @@ class IsolatedBody:
             G_mat, D_mat = isolatedbodysolver.compute_diffraction_characteristics(
                                                         F_ex_array[:,:,omega_index],
                                                         a_D_array[:,:,omega_index],
-                                                        omega, betas, M)
-            # print(f"G_mat {G_mat}")
-            # print(f"D_mat {D_mat}")            
+                                                        omega, betas, M)           
             G_array[:,:,omega_index] = G_mat
             D_array[:,:,omega_index] = D_mat
 

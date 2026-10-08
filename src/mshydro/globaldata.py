@@ -404,31 +404,26 @@ class GlobalData:
         start = time.perf_counter()
         self.assemble_global_force_transfer_matrix() 
         end = time.perf_counter()
-        print(f"G_global: {(end - start)} s")
 
         # T_global N x N x (2*M+1) x (2*M+1) x N_omega 
         start = time.perf_counter()
         self.assemble_global_T_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off) 
         end = time.perf_counter()
-        print(f"T_global: {(end - start)} s")
 
         # a_A_I_global (2*M+1)*N x N_omega x N_beta
         start = time.perf_counter()
         self.assemble_global_ambient_incident_wave_coefficients() 
         end = time.perf_counter()
-        print(f"a_A_I_global: {(end - start)} s")
         
         # a_A_R_global List of matrices (one per isolatedbody) of size (2*M+1)*N x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody
         start = time.perf_counter()
         self.assemble_global_ambient_radiated_wave_coefficients(self.T_global) 
         end = time.perf_counter()
-        print(f"a_A_R_global: {(end - start)} s")
 
         # A_global and B_global Lists of matrices (one per isolatedbody) of size N_tot_dofs x N_rad_dofs x N_omega, where N_rad_dofs may be different for each isolatedbody and N_tot_dofs is total num of dofs
         start = time.perf_counter()
         self.assemble_global_added_mass_and_radiation_damping()
         end = time.perf_counter()
-        print(f"A_global and B_global: {(end - start)} s")
 
         if waveform == 'cylindrical': # general cylindrical wave form for scattered and radiaterd waves
             

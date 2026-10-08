@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import gmsh, pygmsh
 from capytaine.io.meshio import load_from_meshio
 import xarray as xr
-from src.WecArrayModels.defaultvalues import _default_environment_settings
+from src.mshydro.defaultvalues import _default_environment_settings
 
 # functions that generate floatingbody objects for specific WECs
 

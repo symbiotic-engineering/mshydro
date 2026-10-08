@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
-from src.WecArrayModels.defaultvalues import _default_environment_settings
+from src.mshydro.defaultvalues import _default_environment_settings
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 from plot_info import colors, marker_list, color_list
 

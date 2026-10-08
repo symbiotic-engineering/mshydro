@@ -2,7 +2,7 @@ import numpy as np
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 import sys
 sys.path.append("..")
-import src.WecArrayModels as wam
+import src.mshydro as msh
 
 # roughly from Sandia RM3 paper
 sea_state_1 = {"T_p":6.5/0.858,"H_s":1.75} # Most likely sea state
@@ -71,7 +71,7 @@ cut_off_distance = 600 # distance that interactions are cut off [m]
 MBE_max_order = 2 # maximum number of bodies modeled at once for MBE
 matrix_product_method='dense'
 linear_solve_method='LU'
-linear_solve_GMRES_settings=wam.defaultvalues._default_matrix_settings["GMRES_settings"]
+linear_solve_GMRES_settings=msh.defaultvalues._default_matrix_settings["GMRES_settings"]
 
 # Standard methods
 NMS_settings = {'waveform':'cylindrical',

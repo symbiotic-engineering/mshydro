@@ -6,10 +6,10 @@ from capytaine.io.meshio import load_from_meshio
 import xarray as xr
 import sys
 sys.path.append("..")
-from src.WecArrayModels.defaultvalues import _default_environment_settings
+from src.mshydro.defaultvalues import _default_environment_settings
 from WEC_floatingbody_objects import RM3_floatingbody, RM5_floatingbody, CorPower_floatingbody
 from plot_info import colors, marker_list, color_list, plot_info_per_method
-import src.WecArrayModels as wam
+import src.mshydro as msh
 plt.rcParams['font.family'] = 'serif'
 plt.rcParams['mathtext.fontset'] = 'cm'
 import case_study_parameters as params
@@ -192,7 +192,7 @@ def compute_power(hydrodynamic_solver,
 
 
 
-    cpt_solver = wam.CapytaineSolver()
+    cpt_solver = msh.CapytaineSolver()
     stiffness_list, displaced_mass_list = cpt_solver.compute_hydrostatics(floatingbody_list,
                                 rho=rho,
                                 g=g)
@@ -212,7 +212,7 @@ def compute_power(hydrodynamic_solver,
         A_iso = globaldata.A_global
         B_iso = globaldata.B_global
     else:
-        hydrodynamic_solver_temp = wam.InteractionSolver() # use default NMS, but only use isolated A and B. Note, should not use if timing BEM.
+        hydrodynamic_solver_temp = msh.InteractionSolver() # use default NMS, but only use isolated A and B. Note, should not use if timing BEM.
         _, globaldata_temp, _ = hydrodynamic_solver_temp.compute_hydrodynamic_coefficients(floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=h, rho=rho, g=g)   
         A_iso = globaldata_temp.A_global
         B_iso = globaldata_temp.B_global
@@ -780,7 +780,7 @@ def WEC_array_calculations(WEC_type,
 
         if method == "BEM":
             # Use Capytaine
-            hydrodynamic_solver = wam.CapytaineSolver()
+            hydrodynamic_solver = msh.CapytaineSolver()
         else:
             # Use multiple scattering
             MS_params = params.InteractionSolver_settings[method]
@@ -797,9 +797,9 @@ def WEC_array_calculations(WEC_type,
             if "linear_solve_GMRES_settings" in MS_params:
                 linear_solve_GMRES_settings=MS_params["linear_solve_GMRES_settings"]
             else:
-                linear_solve_GMRES_settings=wam.defaultvalues._default_matrix_settings["GMRES_settings"]
+                linear_solve_GMRES_settings=msh.defaultvalues._default_matrix_settings["GMRES_settings"]
 
-            hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
+            hydrodynamic_solver = msh.InteractionSolver(waveform=waveform,
                                         multiple_scattering_method=multiple_scattering_method,
                                         maximum_scattering_order=maximum_scattering_order,
                                         percent_convergence_between_iterations=percent_convergence_between_iterations,
@@ -948,7 +948,7 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
 
         if method == "BEM":
             # Use Capytaine
-            hydrodynamic_solver = wam.CapytaineSolver()
+            hydrodynamic_solver = msh.CapytaineSolver()
         else:
             # Use multiple scattering
             MS_params = params.InteractionSolver_settings[method]
@@ -962,7 +962,7 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
             MBE_max_order=MS_params['MBE_max_order']
             matrix_product_method=MS_params['matrix_product_method']
 
-            hydrodynamic_solver = wam.InteractionSolver(waveform=waveform,
+            hydrodynamic_solver = msh.InteractionSolver(waveform=waveform,
                                         multiple_scattering_method=multiple_scattering_method,
                                         maximum_scattering_order=maximum_scattering_order,
                                         percent_convergence_between_iterations=percent_convergence_between_iterations,

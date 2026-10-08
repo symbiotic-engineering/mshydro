@@ -220,13 +220,6 @@ class MatrixOperations:
         return A
 
 
-# def precompute_sparsity_pairs(A_mask, B_mask):
-#     active_pairs = A_mask[:, None, :] & B_mask.T[None, :, :]
-#     rows, cols, inner = np.where(active_pairs)
-    
-#     pairs = np.column_stack((rows, cols, inner)).astype(np.int32)
-#     return pairs
-
 def precompute_sparsity_pairs(A_mask, B_mask):
     """
     Finds active (row, col, inner) multiplication pairs without 
@@ -305,66 +298,5 @@ def is_same_input(cached, current):
     return True
 
 
-def analyze_matrix(A_csc):
-
-    N = A_csc.shape[0]
-    nnz = A_csc.nnz
-    density = (nnz / (N * N)) * 100
-
-    print("=== 1. STRUCTURAL DIAGNOSTICS ===")
-    print(f"Shape:               {N} x {N}")
-    print(f"Non-zeros (nnz):     {nnz:,}")
-    print(f"Sparsity Density:    {density:.4f}%")
-    print(
-        f"Avg nnz per row:     {nnz / N:.2f}"
-    )  # Helps choose drop_tol & fill_factor
-
-    print("\n=== 2. NUMERICAL & DIAGONAL DIAGNOSTICS ===")
-    diag_vals = A_csc.diagonal()
-    abs_diag = np.abs(diag_vals)
-
-    # Check for near-zero or small diagonal entries (causes ILU instability / NaN overflow)
-    min_diag = abs_diag.min()
-    max_diag = abs_diag.max()
-    zero_diags = np.sum(abs_diag < 1e-12)
-
-    print(f"Min |diag|:          {min_diag:.2e}")
-    print(f"Max |diag|:          {max_diag:.2e}")
-    print(f"Near-zero diags:     {zero_diags}")
-
-    # Check Diagonal Dominance
-    # Row sum of non-diagonal absolute values
-    abs_A = abs(A_csc)
-    row_sums = np.array(abs_A.sum(axis=1)).flatten() - abs_diag
-    diag_dominant_rows = np.sum(abs_diag > row_sums)
-    print(
-        f"Diag dominant rows:  {diag_dominant_rows}/{N} ({100 * diag_dominant_rows / N:.1f}%)"
-    )
-
-    print("\n=== 3. MATRIX SYMMETRY & CONDITION ESTIMATES ===")
-    # Symmetry check (A == A.T or A == A.H)
-    diff_T = (A_csc != A_csc.T).nnz
-    diff_H = (A_csc != A_csc.conj().T).nnz
-    print(f"Symmetric (A == A.T): {diff_T == 0}")
-    print(f"Hermitian (A == A.H): {diff_H == 0}")
-
-    # Estimate matrix norm and fast 1-norm condition number estimate
-    norm_A = ssl.onenormest(A_csc)
-    print(f"Estimated ||A||_1:   {norm_A:.2e}")
-
-    # Estimate condition number using a few largest/smallest singular values
-    try:
-        # Get largest singular value
-        s_max = ssl.svds(A_csc, k=1, which="LM", return_singular_vectors=False)[
-            0
-        ]
-        # Get smallest singular value
-        s_min = ssl.svds(A_csc, k=1, which="SM", return_singular_vectors=False)[
-            0
-        ]
-        cond_est = s_max / s_min
-        print(f"Est. Condition Num:  {cond_est:.2e}")
-    except Exception as e:
-        print("Condition number estimation skipped (matrix too ill-conditioned or singular).")
 
 
