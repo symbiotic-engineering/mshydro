@@ -17,31 +17,37 @@ def RM3_floatingbody(mesh_size_factor=0.3,
                      show_plot=False):
     # This is based on WecOptTool LUPA example https://github.com/sandialabs/WecOptTool/blob/main/examples/tutorial_3_LUPA.ipynb
     # RM3 dimensions from https://www.sandia.gov/app/uploads/sites/273/SAND2014-9040-RMP-REPORT.pdf
+
+    # lid_z = -1
+    # mesh_shift = 1e-2
+    lid_z = -5e-1
+    mesh_shift = 1e-2
     
     # float mesh
     r1_float = 20/2  # top radius [m]
     r2_float = 6/2  # bottom radius [m]
     h1_float = 4  # height of cylindrical portion [m]
     h2_float = 1.2 # height of slanted portion [m]
-    float_freeboard = 2 # vertical distance above surface [m] (double check that this is indeed 2m for RM3)
+    float_freeboard = 2 # vertical distance above surface [m] 
     r3_float = 6/2  # hole radius for spar [m] 
     with pygmsh.occ.Geometry() as geom:
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)
         cyl = geom.add_cylinder([0, 0, 0], [0, 0, -h1_float], r1_float)
         cone = geom.add_cone([0, 0, -h1_float], [0, 0, -h2_float], r1_float, r2_float)
-        geom.translate(cyl, [0, 0, float_freeboard])
-        geom.translate(cone, [0, 0, float_freeboard]) 
+        geom.translate(cyl, [0, 0, float_freeboard+mesh_shift])
+        geom.translate(cone, [0, 0, float_freeboard+mesh_shift]) 
         tmp = geom.boolean_union([cyl, cone])
         bar = geom.add_cylinder([0, 0, 10], [0,0,-20], r3_float)
         geom.boolean_difference(tmp, bar)
         mesh_float = geom.generate_mesh()
 
     # lid
-    mesh_obj = load_from_meshio(mesh_float, 'float')
-    lid_mesh = mesh_obj.generate_lid(z=-1e-2)
+    mesh_obj = load_from_meshio(mesh_float, 'float').immersed_part()
+    hull_mesh, lid_mesh = mesh_obj.extract_lid()
+    lid_mesh = hull_mesh.generate_lid(z=lid_z)
 
     # floating body
-    float_fb = cpt.FloatingBody(mesh=mesh_obj, lid_mesh=lid_mesh, name="float")
+    float_fb = cpt.FloatingBody(mesh=hull_mesh, lid_mesh=lid_mesh, name="float")
     float_fb.center_of_mass = np.array([0.0,0.0,0.0])
     float_fb.rotation_center = np.array([0.0,0.0,0.0])
     if "float Heave" in dofs:
@@ -58,12 +64,20 @@ def RM3_floatingbody(mesh_size_factor=0.3,
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)
         spar = geom.add_cylinder([0, 0, 0], [0, 0, -h1_spar], r1_spar)
         plate = geom.add_cylinder([0, 0, -h1_spar], [0, 0, -h2_spar], r2_spar)
-        geom.translate(spar, [0, 0, above_spar + float_freeboard])
-        geom.translate(plate, [0, 0, above_spar + float_freeboard]) 
+        geom.translate(spar, [0, 0, above_spar + float_freeboard + mesh_shift])
+        geom.translate(plate, [0, 0, above_spar + float_freeboard + mesh_shift]) 
         mesh_spar = geom.generate_mesh()
 
 
-    spar_fb = cpt.FloatingBody.from_meshio(mesh_spar, name='spar')
+    # spar_fb = cpt.FloatingBody.from_meshio(mesh_spar, name='spar')
+    # lid
+    mesh_obj = load_from_meshio(mesh_spar, 'spar').immersed_part()
+    hull_mesh, lid_mesh = mesh_obj.extract_lid()
+    lid_mesh = hull_mesh.generate_lid(z=lid_z)
+
+    # floating body
+    spar_fb = cpt.FloatingBody(mesh=hull_mesh, lid_mesh=lid_mesh, name="spar")
+
     spar_fb.center_of_mass = np.array([0.0,0.0,0.0])
     spar_fb.rotation_center = np.array([0.0,0.0,0.0])
     if "spar Heave" in dofs:

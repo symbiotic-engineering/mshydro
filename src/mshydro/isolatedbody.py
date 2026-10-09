@@ -527,7 +527,8 @@ class IsolatedBodySolver:
     def compute_diffraction_characteristics(self, F_ex_mat, a_D_mat, omega, betas, M):
         a_P_list = []
         for beta in betas:
-            a_P_list.append(self.compute_plane_wave_coefficients(M, beta))
+            print(f"self.compute_plane_wave_coefficients(M, beta) {np.shape(self.compute_plane_wave_coefficients(M, beta))}")
+            a_P_list.append(np.squeeze(self.compute_plane_wave_coefficients(M, beta)))
         a_P_mat = np.column_stack(a_P_list)
 
         if len(betas)==1: # assume z_axisymmetry geometry
@@ -539,6 +540,9 @@ class IsolatedBodySolver:
             G[:,M] = F_ex_vec/a_P_vec[M]
             D[:,M] = a_D_vec/a_P_vec[M]
         elif len(betas)>1:
+            print(f"a_P_mat.T: {np.shape(a_P_mat.T)}")
+            print(f"F_ex_mat.T: {np.shape(F_ex_mat.T)}")
+            print(f"a_D_mat.T: {np.shape(a_D_mat.T)}")
             G = MatrixOperations().linear_solve(A=a_P_mat.T,b=F_ex_mat.T,method="pseudo_inverse").T
             D = MatrixOperations().linear_solve(A=a_P_mat.T,b=a_D_mat.T,method="pseudo_inverse").T
         
@@ -568,12 +572,15 @@ class IsolatedBodySolver:
         return k_0
     
     @staticmethod
-    def compute_plane_wave_coefficients(M, beta, a=1, k_0=0, X=0, Y=0):
+    def compute_plane_wave_coefficients(M, beta, a=1, k_0=[0], X=[0], Y=[0]):
         # Convert inputs to arrays
+        if len(np.shape(beta)) is 0:
+            beta = [beta]
         beta = np.asarray(beta)   # Shape: (N_beta,)
         k_0 = np.asarray(k_0)     # Shape: (N_omega,)
         X = np.asarray(X)         # Shape: (N_bodies,)
         Y = np.asarray(Y)         # Shape: (N_bodies,)
+
         
         m_vec = np.arange(-M, M + 1)  # Shape: (K,) where K = 2M + 1
 
