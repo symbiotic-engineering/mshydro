@@ -814,7 +814,7 @@ def WEC_array_calculations(WEC_type,
                                         linear_solve_method=linear_solve_method,
                                         linear_solve_GMRES_settings=linear_solve_GMRES_settings,
                                         use_saved_isolatedbodies=True,
-                                        save_isolatedbodies=False,
+                                        save_isolatedbodies=True,
                                         z_axisymmetry=False,
                                         n_jobs=1,
                                         n_threads=None)
