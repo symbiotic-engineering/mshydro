@@ -91,7 +91,8 @@ def RM3_floatingbody(mesh_size_factor=0.3,
 
     # mass properties float
     float_fb=float_fb.keep_immersed_part()
-    float_fb.float_hydrostatics = float_fb.compute_hydrostatics(rho=rho,g=g)
+    float_hs = float_fb.compute_hydrostatics(rho=rho,g=g)
+    float_fb.float_hydrostatics = float_hs
 
     # mass properties spar
     if "spar Heave" in dofs:
@@ -113,6 +114,9 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     RM3_fb = RM3_fb.keep_immersed_part()
     RM3_fb.hydrostatics = RM3_fb.compute_hydrostatics(rho=rho,g=g)
     RM3_fb.float_hydrostatics = float_fb.float_hydrostatics
+
+    RM3_fb.hydrostatics["inertia"] = float_hs["disp_mass"]
+
     if "spar Heave" in dofs:
         RM3_fb.spar_hydrostatics = spar_fb.float_hydrostatics
 
@@ -162,7 +166,7 @@ def RM5_floatingbody(mesh_size_factor = 0.3,
 
     RM5_fb=RM5_fb.keep_immersed_part()
     RM5_fb.hydrostatics = RM5_fb.compute_hydrostatics(rho=rho,g=g)
-    RM5_fb.hydrostatics["mass_moment_of_inertia"] = RM5_Ixx + RM5_mass*(RM5_height-np.abs(RM5_COM[2]))**2
+    RM5_fb.hydrostatics["inertia"] = RM5_Ixx + RM5_mass*(RM5_height-np.abs(RM5_COM[2]))**2
 
 
     if show_plot:

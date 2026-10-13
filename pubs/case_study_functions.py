@@ -552,7 +552,7 @@ def plot_hydrodynamic_coefficients(list_of_methods,
 
 
 
-def compute_NRMSE(y_true, y_pred, normalization='range'):
+def compute_NRMSE(y_true, y_pred, normalization='mean'):
 
     y_t = np.asarray(y_true).ravel()
     y_p = np.asarray(y_pred).ravel()
@@ -577,11 +577,16 @@ def compute_error(y_true, y_pred, method='NRMSE'):
 def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):
 
     gt_index = list_of_methods.index(ground_truth_method)
-    A_data_gt = list_of_data[gt_index].added_mass.values.flatten()
-    B_data_gt = list_of_data[gt_index].radiation_damping.values.flatten()
-    F_ex_data_gt = list_of_data[gt_index].excitation_force.values.flatten()
+    A_data_gt = list_of_data[gt_index].added_mass.values
+    B_data_gt = list_of_data[gt_index].radiation_damping.values
+    F_ex_data_gt = list_of_data[gt_index].excitation_force.values
     F_ex_real_data_gt = np.real(F_ex_data_gt)
     F_ex_imag_data_gt = np.imag(F_ex_data_gt)
+
+    N_omega = A_data_gt.shape[0]
+    N_rad = A_data_gt.shape[1]
+    N_inf = A_data_gt.shape[2]
+    N_beta = F_ex_data_gt.shape[1]
 
 
     hydrodynamic_coefficient_errors = {}
@@ -589,26 +594,40 @@ def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground
     for m, method in enumerate(list_of_methods):
         if method!=ground_truth_method:
 
-            A_data = list_of_data[m].added_mass.values.flatten()
-            B_data = list_of_data[m].radiation_damping.values.flatten()
-            F_ex_data = list_of_data[m].excitation_force.values.flatten()
+            A_data = list_of_data[m].added_mass.values
+            B_data = list_of_data[m].radiation_damping.values
+            F_ex_data = list_of_data[m].excitation_force.values
             F_ex_real_data = np.real(F_ex_data)
             F_ex_imag_data = np.imag(F_ex_data)
 
-            A_error = compute_error(A_data_gt, A_data)
-            B_error = compute_error(B_data_gt, B_data)
-            F_ex_real_error = compute_error(F_ex_real_data_gt, F_ex_real_data)
-            F_ex_imag_error = compute_error(F_ex_imag_data_gt, F_ex_imag_data)
 
-            error_dict = {"added_mass":A_error,
-                        "radiation_damping":B_error,
-                        "real_excitation_force":F_ex_real_error,
-                        "imag_excitation_force":F_ex_imag_error}
+            NRMSE_A = np.zeros((N_rad,N_inf))
+            NRMSE_B = np.zeros((N_rad,N_inf))
+            NRMSE_F_ex = np.zeros((N_beta,N_inf))
+            for i in range(N_inf):
+                for r in range(N_rad):
+                    NRMSE_A[r,i]=compute_error(A_data_gt[:,r,i], A_data[:,r,i])
+                    NRMSE_B[r,i]=compute_error(B_data_gt[:,r,i], B_data[:,r,i])
+                for b in range(N_beta):
+                    NRMSE_F_ex[b,i]=compute_error(np.vstack((F_ex_real_data_gt[:,b,i],F_ex_imag_data_gt[:,b,i])),
+                                                  np.vstack((F_ex_real_data[:,b,i],F_ex_imag_data[:,b,i])))
+
+
+            RMS_A = rms(NRMSE_A.flatten())
+            RMS_B = rms(NRMSE_B.flatten())
+            RMS_F_ex = rms(NRMSE_F_ex.flatten())
+
+            error_dict = {"RMS added_mass":RMS_A,
+                        "RMS radiation_damping":RMS_B,
+                        "RMS excitation_force":RMS_F_ex}
             
             hydrodynamic_coefficient_errors[method]=error_dict
 
     return hydrodynamic_coefficient_errors
 
+
+def rms(arr):
+    return np.sqrt(np.mean(np.square(arr)))
 
 def plot_hydrodynamic_coefficients_error(list_of_methods,
                                          ground_truth_method,
@@ -617,8 +636,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
                                          save_fig_label=None):
     value_labels = ['Added\nMass',
                     'Radiation\nDamping',
-                    'Excitation\nForce (real)',
-                    'Excitation\nForce (imag)']
+                    'Excitation\nForce']
     num_values = len(value_labels)
     num_methods = len(hydrodynamic_coefficient_errors)
 
@@ -647,8 +665,8 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
             # ax.bar_label(rects, fmt='%.2f', padding=3, fontsize=10, rotation=0)
 
 
-    ax.set_ylabel('NRMSE', fontsize=24)
-    ax.set_yscale('symlog', linthresh=0.001)
+    ax.set_ylabel('RMS [$\%$]', fontsize=24)
+    # ax.set_yscale('symlog', linthresh=0.1)
     ax.grid(axis='y', linestyle='-', alpha=0.5)
     ax.set_axisbelow(True)
 

@@ -61,9 +61,12 @@ class CapytaineSolver:
                 stiffness_list = []
                 displaced_mass_list = []
                 for floatingbody in floatingbody_list:
-                    hydrostatics = floatingbody.compute_hydrostatics(rho=rho,g=g)
+                    if hasattr(floatingbody, 'hydrostatics'):
+                        hydrostatics = floatingbody.hydrostatics
+                    else:
+                        hydrostatics = floatingbody.compute_hydrostatics(rho=rho,g=g)
                     stiffness_list.append(hydrostatics["hydrostatic_stiffness"]) # append stiffness matrix
-                    displaced_mass_list.append(hydrostatics["disp_mass"]) # append mass
+                    displaced_mass_list.append(hydrostatics["inertia"]) # append mass
                 return stiffness_list, displaced_mass_list
             
 
