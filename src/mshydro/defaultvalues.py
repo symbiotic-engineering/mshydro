@@ -12,7 +12,7 @@ _default_isolated_body_solver_settings = {'N_beta':3,
                                 'N_h':30,
                                 'truncation_order':10,
                                 'use_saved_isolatedbodies':True,
-                                'save_isolatedbodies':True,
+                                'save_isolatedbodies':False,
                                 "z_axisymmetry":False,
                                 "n_jobs":1,
                                 "n_threads":None}

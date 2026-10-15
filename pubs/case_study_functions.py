@@ -15,8 +15,43 @@ plt.rcParams['mathtext.fontset'] = 'cm'
 import case_study_parameters as params
 import scipy as scipy
 from pathlib import Path
+import h5py
+
 
 save_folder = Path("figs")
+
+def save_dict_to_hdf5(dic, filename):
+    with h5py.File(filename, "w") as h5file:
+        recursively_save_dict_to_group(h5file, "/", dic)
+
+
+def recursively_save_dict_to_group(h5file, path, dic):
+    for key, value in dic.items():
+        key_str = str(key)
+        item_path = f"{path}/{key_str}"
+        if isinstance(value, dict):
+            recursively_save_dict_to_group(h5file, item_path, value)
+        else:
+            h5file.create_dataset(item_path, data=value)
+
+
+def load_hdf5_to_dict(filename):
+    with h5py.File(filename, "r") as h5file:
+        return recursively_load_dict_from_group(h5file, "/")
+
+
+def recursively_load_dict_from_group(h5file, path):
+    result = {}
+    for key, item in h5file[path].items():
+        if isinstance(item, h5py.Group):
+            result[key] = recursively_load_dict_from_group(
+                h5file, f"{path}/{key}"
+            )
+        else:
+            result[key] = item[()]  # Convert dataset back to numpy array
+    return result
+
+
 
 def Bretschneider_spectrum_fun(omegas, parameters):
     T_p = parameters["T_p"]
@@ -240,12 +275,13 @@ def compute_power(hydrodynamic_solver,
 
 
 def generate_grid(sep_dis, N_WECs, N_rows, floatingbody_list=None, show_plot=False):
+
     N_columns = np.ceil(N_WECs/N_rows)
     x_vals = np.arange(0,N_columns) * sep_dis
     y_vals = np.arange(0,N_rows) * sep_dis
     X_grid, Y_grid = np.meshgrid(x_vals,y_vals)
-    X_vals = X_grid.flatten()[:N_WECs]
-    Y_vals = Y_grid.flatten()[:N_WECs]
+    X_vals = X_grid.T.flatten()[:N_WECs]
+    Y_vals = Y_grid.T.flatten()[:N_WECs]
     if show_plot:
         if floatingbody_list is not None:
             rad_list = []
@@ -1174,12 +1210,3 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
         
     return list_of_hydrodynamic_coefficients, list_of_solvers, list_of_results
 
-
-# def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):
-
-
-
-# def compute_power_error(list_of_methods, list_of_data)
-# def plot_power(list_of_methods, list_of_data) # (for farm)
-# def plot_power_error(list_of_methods, list_of_data) # (for farm)
-# def plot_hydrodynamic_coefficient_error(list_of_methods, list_of_data)

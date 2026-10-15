@@ -433,6 +433,8 @@ class IsolatedBodySolver:
                                             water_depth=water_depth,
                                             rho=rho,
                                             g=g)
+                generated_isolatedbody.save_by_signature(folder_path, sig)
+                
             if self.save_isolatedbodies:
                 generated_isolatedbody.save_by_signature(folder_path, sig)
 
