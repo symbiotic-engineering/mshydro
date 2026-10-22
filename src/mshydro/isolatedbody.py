@@ -537,15 +537,15 @@ class IsolatedBodySolver:
         Theta_vals, Z_vals = np.meshgrid(theta_vals, z_vals, indexing='ij')
         wave_coefficient_vector = np.zeros((2*M+1),dtype=np.complex128)    
 
-        # part1 = - (1j/(2*np.pi)) 
-        part1 =  (1j/(2*np.pi))
+        part1 = - (1j/(2*np.pi))
         part2 = (omega/g)
         part3 = (2*np.cosh(k_0*h)/(h*(1+(np.sinh(2*k_0*h)/(2*k_0*h)))))
         part6 = np.cosh(k_0 * (h + Z_vals))
 
         for i in range(2*M+1):
             m = m_vals[i]
-            part4 = (1/(BesselFunctions.H2e(m, k_0*r_0))) 
+            # part4 = (1/(BesselFunctions.H2e(m, k_0*r_0))) 
+            part4 = (1/(BesselFunctions.H1e(m, k_0*r_0))) 
             part5 = np.exp(-1j*m*Theta_vals) 
 
             Integrand = (  
@@ -638,10 +638,10 @@ class IsolatedBodySolver:
         beta_4d = beta[None, None, None, :]
         m_4d = m_vec[None, :, None, None]
 
-        spatial_phase = np.exp(-1j * k0_4d * (X_4d * np.cos(beta_4d) + Y_4d * np.sin(beta_4d)))
-        harmonic_phase = np.exp(-1j * (beta_4d + np.pi / 2.0) * m_4d)
+        spatial_phase = np.exp(1j * k0_4d * (X_4d * np.cos(beta_4d) + Y_4d * np.sin(beta_4d)))
+        harmonic_phase = np.exp(1j * (-beta_4d + np.pi / 2.0) * m_4d)
 
-        a_P_global = a * spatial_phase * harmonic_phase  # Shape: (N_bodies, K, N_omega, N_beta)
+        a_P_global = -a * spatial_phase * harmonic_phase  # Shape: (N_bodies, K, N_omega, N_beta)
         return a_P_global
 
 
