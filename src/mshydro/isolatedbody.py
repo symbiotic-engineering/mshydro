@@ -196,13 +196,13 @@ class IsolatedBody:
         diff_mat = m_mat - n_mat    # (2M+1, 2M+1, 1)
 
         # Rotate diffraction transfer matrix 
-        self.diffraction_transfer_matrix = np.exp(1j * gamma * diff_mat) * self.diffraction_transfer_matrix # element-wise product
+        self.diffraction_transfer_matrix = np.exp(-1j * gamma * diff_mat) * self.diffraction_transfer_matrix # element-wise product
         
         # Rotate force transfer matrix 
-        self.force_transfer_matrix = np.exp(-1j * gamma * n_mat) * self.force_transfer_matrix
+        self.force_transfer_matrix = np.exp(1j * gamma * n_mat) * self.force_transfer_matrix
 
         # Rotate radiated wave 
-        self.radiated_wave_coefficients = np.exp(1j * gamma * m_mat) * self.radiated_wave_coefficients
+        self.radiated_wave_coefficients = np.exp(-1j * gamma * m_mat) * self.radiated_wave_coefficients
 
     def append_name_to_dofs(self):
         radiating_dofs = self.radiating_dofs
@@ -615,7 +615,7 @@ class IsolatedBodySolver:
     @staticmethod
     def compute_plane_wave_coefficients(M, beta, a=1, k_0=[0], X=[0], Y=[0]):
         # Convert inputs to arrays
-        if len(np.shape(beta)) is 0:
+        if len(np.shape(beta)) == 0:
             beta = [beta]
         beta = np.asarray(beta)   # Shape: (N_beta,)
         k_0 = np.asarray(k_0)     # Shape: (N_omega,)

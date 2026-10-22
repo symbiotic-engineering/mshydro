@@ -344,6 +344,7 @@ class GlobalData:
         X_vec = np.array([body.X_location for body in self.isolatedbody_list])
         Y_vec = np.array([body.Y_location for body in self.isolatedbody_list])
 
+
         # Single vectorized call computing all bodies, modes, frequencies, and angles in parallel
         coeff_4d = IsolatedBodySolver.compute_plane_wave_coefficients(
             M=M, beta=betas, a=1, k_0=k_0_vec, X=X_vec, Y=Y_vec
