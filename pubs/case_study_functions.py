@@ -980,7 +980,7 @@ def WEC_array_calculations(WEC_type,
                                         floatingbody_list=floatingbody_list,
                                         show_plot=show_array_layout)
     if WEC_type=='RM5':
-        gamma_vec = np.pi/3*np.ones_like(X_vec)
+        gamma_vec = np.pi/2*np.ones_like(X_vec)
     else:
         gamma_vec = np.zeros_like(X_vec)
 
