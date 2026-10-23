@@ -179,7 +179,6 @@ class GlobalData:
     
             # 4. Compute modes diff_mat: (K, K) where K = 2M+1
             m_vals = np.arange(-M, M + 1)
-            # diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
             diff_mat = m_vals[None, :] - m_vals[:, None]  # (n - m)
 
             # Active interacting indices
@@ -200,7 +199,6 @@ class GlobalData:
             pos_orders = np.arange(0, 2 * M + 1)  # Shape: (2M+1,)
             
             # 2. Compute Hankel values ONLY for non-negative orders: (2M+1, P)
-            # H_pos = BesselFunctions.H2e(pos_orders[:, None], kL_vals[None, :])
             H_pos = BesselFunctions.H1e(pos_orders[:, None], kL_vals[None, :])
             
             # 3. Reflect for negative orders: H_{-n}(z) = (-1)^n * H_n(z)
@@ -219,7 +217,6 @@ class GlobalData:
             H_vals = H_unique[lookup_indices, :]
 
             # Exact phase calculation matching original
-            # phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
             phase_vals = np.exp(1j * diff_T_3d * (alpha_vals[None, None, :] + np.pi))
 
             T_active = H_vals * phase_vals  # Shape: (K, K, P)
