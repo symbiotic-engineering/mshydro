@@ -60,7 +60,7 @@ num_WECs = len(N_WECs_list)
 num_reps = 5
 
 # WEC architecture
-WEC_type = 'RM5'
+WEC_type = 'RM3'
 
 # Max error shown [%]
 max_error_shown = 25

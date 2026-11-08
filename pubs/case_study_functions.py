@@ -377,11 +377,11 @@ def radiation_damping_units(inf_dof,rad_dof):
 def excitation_force_units(inf_dof):
     if any(dof in inf_dof.lower() for dof in translational_dofs):
         #translational influenced dof
-        units_string = ' [kN]'
+        units_string = ' [kN/m]'
 
     elif any(dof in inf_dof.lower() for dof in rotational_dofs):
         #rotatinal influenced dof
-        units_string = ' [kNm]'
+        units_string = ' [kN]'
     return units_string
 
 
@@ -657,6 +657,10 @@ def compute_error(y_true, y_pred, method='NRMSE'):
 #             RMS_B = rms(NRMSE_B.flatten())
 #             RMS_F_ex_real = rms(NRMSE_F_ex_real.flatten())
 #             RMS_F_ex_imag = rms(NRMSE_F_ex_imag.flatten())
+#             # RMS_A = np.mean(NRMSE_A.flatten())
+#             # RMS_B = np.mean(NRMSE_B.flatten())
+#             # RMS_F_ex_real = np.mean(NRMSE_F_ex_real.flatten())
+#             # RMS_F_ex_imag = np.mean(NRMSE_F_ex_imag.flatten())
 
 #             error_dict = {"RMS added_mass":RMS_A,
 #                         "RMS radiation_damping":RMS_B,
@@ -720,6 +724,8 @@ def compute_error(y_true, y_pred, method='NRMSE'):
 
 #     return hydrodynamic_coefficient_errors
 
+
+#My way
 def compute_hydrodynamic_coefficient_error(list_of_methods, list_of_data, ground_truth_method):
 
     gt_index = list_of_methods.index(ground_truth_method)

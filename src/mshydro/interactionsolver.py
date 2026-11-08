@@ -162,10 +162,10 @@ class InteractionSolver:
                 den=np.linalg.norm(a_D_eff)
 
                 if num < eps:
-                    break
+                    continue
 
                 if den < eps:
-                    break
+                    continue
 
                 c = 100 * num/den
 
