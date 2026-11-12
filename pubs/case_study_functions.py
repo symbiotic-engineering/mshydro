@@ -1216,3 +1216,154 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
         
     return list_of_hydrodynamic_coefficients, list_of_solvers, list_of_results
 
+
+
+def IMS_inspection(WEC_type,
+                    sep_dis,
+                    N_rows,
+                    N_WECs=None,
+                    show_WEC_mesh=False,
+                    show_array_layout=False):
+
+    # Fixed parameters
+    omegas = params.omegas # wave frequencies [rad/s]
+    betas = params.betas # wave directions [rad]
+    water_depth = params.h # sea depth [m]
+    rho = params.rho # fluid density [kg/m^3]
+    g = params.g # acceleration due to gravity [m/s^2]
+
+    # set params that depend on WEC type
+    WEC_floatingbody, mesh_size_factor, N_th, N_beta, M = params.get_convergence_params(WEC_type)
+
+    # Generate FloatingBody object
+    floatingbody = WEC_floatingbody(mesh_size_factor=mesh_size_factor, rho=rho, g=g)
+    if show_WEC_mesh:
+        floatingbody.show_matplotlib()
+
+    # Set seperation distance in meters
+    vert_mat = floatingbody.mesh.vertices
+    radial_dis_list = []
+    for i in range(len(vert_mat[:,0])):
+        vec = vert_mat[i,0:1]
+        radial_dis_list.append(np.linalg.norm(vec))
+    WEC_radius = np.max(radial_dis_list)
+    WEC_diameter = 2*WEC_radius
+
+    # Generate array layout
+    if N_WECs is None:
+        N_WECs = int(N_rows**2)
+    floatingbody_list = []
+    for i in range(N_WECs):
+        floatingbody_list.append(floatingbody.copy(name=f"floatingbody{i}"))
+
+    X_vec, Y_vec = generate_grid(sep_dis,
+                                        N_WECs,
+                                        N_rows,
+                                        floatingbody_list=floatingbody_list,
+                                        show_plot=show_array_layout)
+    if WEC_type=='RM5':
+        gamma_vec = np.pi/2*np.ones_like(X_vec)
+    else:
+        gamma_vec = np.zeros_like(X_vec)
+
+    # MS settings
+    truncation_order = M
+    N_beta = N_beta
+    N_theta = N_th
+    N_h = N_th
+
+    method = "IMS"
+    MS_params = params.InteractionSolver_settings[method]
+
+    waveform=MS_params['waveform']
+    multiple_scattering_method=MS_params['multiple_scattering_method']
+    maximum_scattering_order=MS_params['maximum_scattering_order']
+    percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
+    cut_off_distance=MS_params['cut_off_distance']
+    percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
+    MBE_max_order=MS_params['MBE_max_order']
+    matrix_product_method=MS_params['matrix_product_method']
+    linear_solve_method=MS_params['linear_solve_method']
+    if "linear_solve_GMRES_settings" in MS_params:
+        linear_solve_GMRES_settings=MS_params["linear_solve_GMRES_settings"]
+    else:
+        linear_solve_GMRES_settings=msh.defaultvalues._default_matrix_settings["GMRES_settings"]
+
+    hydrodynamic_solver = msh.InteractionSolver(waveform=waveform,
+                                multiple_scattering_method=multiple_scattering_method,
+                                maximum_scattering_order=maximum_scattering_order,
+                                percent_convergence_between_iterations=percent_convergence_between_iterations,
+                                cut_off_distance=cut_off_distance,
+                                percent_decay_before_cut_off=percent_decay_before_cut_off,
+                                truncation_order=truncation_order,
+                                MBE_max_order=MBE_max_order,
+                                N_beta=N_beta,
+                                N_theta=N_theta,
+                                N_h=N_h,
+                                matrix_product_method=matrix_product_method,
+                                linear_solve_method=linear_solve_method,
+                                linear_solve_GMRES_settings=linear_solve_GMRES_settings,
+                                use_saved_isolatedbodies=True,
+                                save_isolatedbodies=True,
+                                z_axisymmetry=False,
+                                n_jobs=1,
+                                n_threads=None)
+    
+
+    N = len(floatingbody_list)
+    h = water_depth
+
+    # Solve isolated body problems
+    ibs = msh.IsolatedBodySolver(N_beta=N_beta,
+                            N_theta=N_theta,
+                            N_h=N_h,
+                            truncation_order=M,
+                            z_axisymmetry=False)
+    
+    isolatedbody_list = ibs.compute_isolated_properties(floatingbody_list,
+                                                        omegas,
+                                                        water_depth=water_depth,
+                                                        rho=rho,
+                                                        g=g)  
+    
+    oriented_isolatedbody_list = ibs.orient_isolatedbody_list(isolatedbody_list, X_vec, Y_vec, gamma_vec)
+
+
+    k_0_vec = np.array([ibs.get_k_0(h=h,omega=omega,g=g) for omega in omegas])
+
+    
+    globaldata = msh.GlobalData(isolatedbody_list=oriented_isolatedbody_list,
+                    X_locations=X_vec,
+                    Y_locations=Y_vec,
+                    orientation_angles=gamma_vec,
+                    wave_frequencies=omegas,
+                    wavenumbers=k_0_vec,
+                    wave_directions=betas,
+                    num_bodies=N,
+                    truncation_order=M)  
+
+    globaldata.assemble_all_global_data(waveform=waveform,
+                                    cut_off_distance=cut_off_distance,
+                                    percent_decay_before_cut_off=percent_decay_before_cut_off)
+    return globaldata
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    return hydrodynamic_coefficients, globaldata, results
