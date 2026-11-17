@@ -238,6 +238,7 @@ class InteractionSolver:
                                                     T_eff_mask=T_global_mask,
                                                     a_A_eff=a_A_I_global,
                                                     )
+                    print(f"NMS a_D_global: {np.round(np.abs(a_D_global),5)}")
                 force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
