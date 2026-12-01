@@ -195,13 +195,13 @@ class IsolatedBody:
         n_mat = m_vals[None, :, None]     # (1, 2M+1, 1)
         diff_mat = m_mat - n_mat    # (2M+1, 2M+1, 1)
 
-        # Rotate diffraction transfer matrix (should be +)
+        # Rotate diffraction transfer matrix 
         self.diffraction_transfer_matrix = np.exp(-1j * gamma * diff_mat) * self.diffraction_transfer_matrix # element-wise product
         
-        # Rotate force transfer matrix (should be -)
+        # Rotate force transfer matrix 
         self.force_transfer_matrix = np.exp(1j * gamma * n_mat) * self.force_transfer_matrix
 
-        # Rotate radiated wave (should be -)
+        # Rotate radiated wave 
         self.radiated_wave_coefficients = np.exp(-1j * gamma * m_mat) * self.radiated_wave_coefficients
 
     def append_name_to_dofs(self):
@@ -472,7 +472,7 @@ class IsolatedBodySolver:
         problems = cpt.io.xarray.problems_from_dataset(test_matrix, fb)
         results = cpt.BEMSolver().solve_all(problems, keep_details=True)
         isolated_hydrodynamic_coefficients = cpt.io.xarray.assemble_dataset(results)
-        isolated_hydrodynamic_coefficients.excitation_force.values = np.conj(isolated_hydrodynamic_coefficients.excitation_force.values) # use exp(+i omega t) instead of exp(-i omega t)
+        # isolated_hydrodynamic_coefficients.excitation_force.values = np.conj(isolated_hydrodynamic_coefficients.excitation_force.values) # use exp(+i omega t) instead of exp(-i omega t)
         return results, isolated_hydrodynamic_coefficients
     
     
@@ -498,8 +498,7 @@ class IsolatedBodySolver:
         r_0 = self.get_max_radial_dim(fb.mesh)
 
         theta_vals = np.linspace(0, 2*np.pi, N_theta)
-        cos_spacing_args = np.linspace(0, np.pi/2, N_h)
-        z_vals = h * (np.cos(cos_spacing_args) - 1) # cosine spacing
+        z_vals = IsolatedBodySolver.compute_z_vals(N_h, h)
 
         theta_grid, z_grid = np.meshgrid(theta_vals, z_vals, indexing='ij')  
         x = r_0 * np.cos(theta_grid)
@@ -507,8 +506,8 @@ class IsolatedBodySolver:
         z = z_grid
         point_coordinates = np.column_stack([x.ravel(), y.ravel(), z.ravel()])
 
-        # Complex conjugate since interaction theory uses e^(i omega t) convention but Captytaine used e^(-i omega t)!!!
-        list_of_potentials = [cpt.BEMSolver().compute_potential(point_coordinates, res).reshape(N_theta,N_h).conj() for res in results]
+        # Do not complex conjugate since interaction theory and Captytaine use e^(-i omega t)!!!
+        list_of_potentials = [cpt.BEMSolver().compute_potential(point_coordinates, res).reshape(N_theta,N_h) for res in results]
         return list_of_potentials
     
 
@@ -529,23 +528,22 @@ class IsolatedBodySolver:
         r_0 = self.get_max_radial_dim(result.body.mesh)
         
         theta_vals = np.linspace(0, 2*np.pi, N_theta)
-        cos_spacing_args = np.linspace(0, np.pi/2, N_h)
-        z_vals = h * (np.cos(cos_spacing_args) - 1) # cosine spacing
+        z_vals = IsolatedBodySolver.compute_z_vals(N_h, h)
         m_vals = np.arange(-M,M+1)
 
         # Integrate
         Theta_vals, Z_vals = np.meshgrid(theta_vals, z_vals, indexing='ij')
         wave_coefficient_vector = np.zeros((2*M+1),dtype=np.complex128)    
 
-        # part1 = - (1j/(2*np.pi)) 
-        part1 =  (1j/(2*np.pi))
+        part1 = - (1j/(2*np.pi))
         part2 = (omega/g)
         part3 = (2*np.cosh(k_0*h)/(h*(1+(np.sinh(2*k_0*h)/(2*k_0*h)))))
         part6 = np.cosh(k_0 * (h + Z_vals))
 
         for i in range(2*M+1):
             m = m_vals[i]
-            part4 = (1/(BesselFunctions.H2e(m, k_0*r_0))) 
+            # part4 = (1/(BesselFunctions.H2e(m, k_0*r_0))) 
+            part4 = (1/(BesselFunctions.H1e(m, k_0*r_0))) 
             part5 = np.exp(-1j*m*Theta_vals) 
 
             Integrand = (  
@@ -617,7 +615,7 @@ class IsolatedBodySolver:
     @staticmethod
     def compute_plane_wave_coefficients(M, beta, a=1, k_0=[0], X=[0], Y=[0]):
         # Convert inputs to arrays
-        if len(np.shape(beta)) is 0:
+        if len(np.shape(beta)) == 0:
             beta = [beta]
         beta = np.asarray(beta)   # Shape: (N_beta,)
         k_0 = np.asarray(k_0)     # Shape: (N_omega,)
@@ -638,11 +636,17 @@ class IsolatedBodySolver:
         beta_4d = beta[None, None, None, :]
         m_4d = m_vec[None, :, None, None]
 
-        spatial_phase = np.exp(-1j * k0_4d * (X_4d * np.cos(beta_4d) + Y_4d * np.sin(beta_4d)))
-        harmonic_phase = np.exp(-1j * (beta_4d + np.pi / 2.0) * m_4d)
+        spatial_phase = np.exp(1j * k0_4d * (X_4d * np.cos(beta_4d) + Y_4d * np.sin(beta_4d)))
+        harmonic_phase = np.exp(1j * (-beta_4d + np.pi / 2.0) * m_4d)
 
-        a_P_global = a * spatial_phase * harmonic_phase  # Shape: (N_bodies, K, N_omega, N_beta)
+        a_P_global = -a * spatial_phase * harmonic_phase  # Shape: (N_bodies, K, N_omega, N_beta)
         return a_P_global
+
+    @staticmethod
+    def compute_z_vals(N_h, h):
+        cos_spacing_args = np.linspace(np.pi/2, 0, N_h)
+        z_vals = h * (np.cos(cos_spacing_args) - 1) # cosine spacing
+        return z_vals # ensure z_vals in increasing order
 
 
 def _hash_array(arr, precision=6):

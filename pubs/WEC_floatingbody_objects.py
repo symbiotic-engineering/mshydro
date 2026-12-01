@@ -28,7 +28,7 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     r2_float = 6/2  # bottom radius [m]
     h1_float = 4  # height of cylindrical portion [m]
     h2_float = 1.2 # height of slanted portion [m]
-    float_freeboard = 2 # vertical distance above surface [m] 
+    float_freeboard = 2 # vertical distance above surface (rough approximation) [m] 
     r3_float = 6/2  # hole radius for spar [m] 
     with pygmsh.occ.Geometry() as geom:
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)

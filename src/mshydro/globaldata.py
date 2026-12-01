@@ -179,7 +179,7 @@ class GlobalData:
     
             # 4. Compute modes diff_mat: (K, K) where K = 2M+1
             m_vals = np.arange(-M, M + 1)
-            diff_mat = m_vals[:, None] - m_vals[None, :]  # (m - n)
+            diff_mat = m_vals[None, :] - m_vals[:, None]  # (n - m)
 
             # Active interacting indices
             i_idx, j_idx, k_idx = np.where(interaction_mask)
@@ -190,7 +190,8 @@ class GlobalData:
 
             kL_vals = k0_vals * L_vals           
 
-            # Transposed difference operator: (n - m) = -diff_mat
+   
+            # Transposed difference operator: (m - n) = -diff_mat
             diff_T_3d = (-diff_mat)[:, :, None]  # Shape: (K, K, 1)
 
             # --- OPTIMIZED HANKEL EVALUATION WITH NEGATIVE REFLECTION ---
@@ -198,7 +199,7 @@ class GlobalData:
             pos_orders = np.arange(0, 2 * M + 1)  # Shape: (2M+1,)
             
             # 2. Compute Hankel values ONLY for non-negative orders: (2M+1, P)
-            H_pos = BesselFunctions.H2e(pos_orders[:, None], kL_vals[None, :])
+            H_pos = BesselFunctions.H1e(pos_orders[:, None], kL_vals[None, :])
             
             # 3. Reflect for negative orders: H_{-n}(z) = (-1)^n * H_n(z)
             # Orders 1 to 2M flipped with alternating signs for orders -1 to -2M
@@ -206,7 +207,7 @@ class GlobalData:
             H_neg = H_pos[1:] * sign_factors                        # Shape: (2M, P)
             
             # 4. Concatenate to build full range [-2M, ..., 0, ..., +2M] (Length: 4M + 1)
-            # H_neg[::-1] flips -1..-2M into order -2M..-1
+            # H_neg[::-1] flips -1..-2M into order -2M..-1. Need 4M+1 since diffeence spans this many vals.
             H_unique = np.concatenate((H_neg[::-1], H_pos), axis=0)  # Shape: (4M+1, P)
 
             # 5. Map (-diff_mat) values in [-2M, 2M] to indices in [0, 4M]
@@ -216,12 +217,12 @@ class GlobalData:
             H_vals = H_unique[lookup_indices, :]
 
             # Exact phase calculation matching original
-            phase_vals = np.exp(1j * diff_T_3d * alpha_vals[None, None, :])
+            phase_vals = np.exp(1j * diff_T_3d * (alpha_vals[None, None, :] + np.pi))
 
             T_active = H_vals * phase_vals  # Shape: (K, K, P)
 
             # 5. Scatter active block evaluations back into global matrix
-            T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0)
+            T_global[i_idx, j_idx, :, :, k_idx] = np.moveaxis(T_active, -1, 0) # push P axis to front for broadcasting
 
             self.T_global = T_global
 
@@ -339,6 +340,7 @@ class GlobalData:
         # Extract all body coordinates into arrays
         X_vec = np.array([body.X_location for body in self.isolatedbody_list])
         Y_vec = np.array([body.Y_location for body in self.isolatedbody_list])
+
 
         # Single vectorized call computing all bodies, modes, frequencies, and angles in parallel
         coeff_4d = IsolatedBodySolver.compute_plane_wave_coefficients(

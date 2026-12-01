@@ -26,7 +26,8 @@ class PlaneWaveApproximation:
     @staticmethod
     def e_ij(M, alpha_ij):
         m_vals = np.arange(-M,M+1)
-        e_ij_vec = np.exp(-1j * (alpha_ij + np.pi/2) * m_vals)
+        # e_ij_vec = np.exp(-1j * (alpha_ij + np.pi/2) * m_vals)
+        e_ij_vec = np.exp(1j * (np.pi/2 - alpha_ij) * m_vals)
         return e_ij_vec
     
     @staticmethod
@@ -51,7 +52,8 @@ class PlaneWaveApproximation:
     @staticmethod
     def h_ki(k_0, M, L_ki, alpha_ki):
         m_vals = np.arange(-M,M+1)
-        h_ki_vec = BesselFunctions.H2e(m_vals, k_0*L_ki) * np.exp(1j*m_vals*alpha_ki)
+        # h_ki_vec = BesselFunctions.H2e(m_vals, k_0*L_ki) * np.exp(1j*m_vals*alpha_ki)
+        h_ki_vec = BesselFunctions.H1e(m_vals, k_0*L_ki) * np.exp(1j*m_vals*alpha_ki)
         return h_ki_vec
     
     @staticmethod

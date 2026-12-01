@@ -162,10 +162,10 @@ class InteractionSolver:
                 den=np.linalg.norm(a_D_eff)
 
                 if num < eps:
-                    break
+                    continue
 
                 if den < eps:
-                    break
+                    continue
 
                 c = 100 * num/den
 
@@ -238,6 +238,7 @@ class InteractionSolver:
                                                     T_eff_mask=T_global_mask,
                                                     a_A_eff=a_A_I_global,
                                                     )
+                    print(f"NMS a_D_global: {np.round(np.abs(a_D_global),5)}")
                 force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
@@ -260,7 +261,7 @@ class InteractionSolver:
 
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
-                force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
+                force = (omega**2 * A_vec + 1j * omega * B_vec) + self.compute_force_from_cylindrical_waves(a_A_R_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveRadiationInteractionResult(
                     interactionproblem=interactionproblem,
                     a_D_global=a_D_global,
@@ -298,7 +299,7 @@ class InteractionSolver:
                                                 ) 
                 A_vec = interactionproblem.added_mass
                 B_vec = interactionproblem.radiation_damping
-                force = (omega**2 * A_vec - 1j * omega * B_vec) + self.compute_force_from_plane_waves(a_A_R_global, a_P_global, E_global, G_global)
+                force = (omega**2 * A_vec + 1j * omega * B_vec) + self.compute_force_from_plane_waves(a_A_R_global, a_P_global, E_global, G_global)
                 result = PlaneWaveRadiationInteractionResult(
                     interactionproblem=interactionproblem,
                     a_P_global=a_P_global,
@@ -351,7 +352,7 @@ class InteractionSolver:
                 radiating_dof = result.interactionproblem.radiating_dof
                 force = result.force
                 added_mass_dict[(omega, radiating_dof)] = (1/omega**2) * np.real(force)
-                radiation_damping_dict[(omega, radiating_dof)] = (-1/omega) * np.imag(force)
+                radiation_damping_dict[(omega, radiating_dof)] = (1/omega) * np.imag(force)
 
         return excitation_force_dict, added_mass_dict, radiation_damping_dict
     
@@ -385,7 +386,7 @@ class InteractionSolver:
                 radiating_dof = result.interactionproblem.radiating_dof
                 for i, inf_dof in enumerate(dofs):
                     added_mass_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)] = (1/omega**2) * np.real(force[i])
-                    radiation_damping_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)] = (-1/omega) * np.imag(force[i])
+                    radiation_damping_dict[(inf_dof, omega, radiating_dof, MBE_order, MBE_body_indices)] = (1/omega) * np.imag(force[i])
 
         return excitation_force_dict, added_mass_dict, radiation_damping_dict
     

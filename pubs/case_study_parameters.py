@@ -63,8 +63,8 @@ def get_convergence_params(WEC_type):
 
 
 # InteractionSolver settings
-IMS_max_order = int(1e2)
-IMS_conv_perc = 1.0 # the percent that the diffracted wave
+IMS_max_order = 500
+IMS_conv_perc = 1e-1 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
 cut_off_distance = 600 # distance that interactions are cut off [m]
@@ -204,6 +204,16 @@ NMS_MBEA_IDCA_settings = {'waveform':'cylindrical',
                 'matrix_product_method':matrix_product_method,
                 'linear_solve_method':linear_solve_method}
 
+NMS_MBEA_3_IDCA_settings = {'waveform':'cylindrical',
+                'multiple_scattering_method':'noniterative',
+                'maximum_scattering_order':None,
+                'percent_convergence_between_iterations':None,
+                'cut_off_distance':cut_off_distance,
+                'percent_decay_before_cut_off':cut_off_perc,
+                'MBE_max_order':3,
+                'matrix_product_method':matrix_product_method,
+                'linear_solve_method':linear_solve_method}
+
 NMS_MBEA_IDCA_GMRES_settings = {'waveform':'cylindrical',
                 'multiple_scattering_method':'noniterative',
                 'maximum_scattering_order':None,
@@ -214,11 +224,16 @@ NMS_MBEA_IDCA_GMRES_settings = {'waveform':'cylindrical',
                 'matrix_product_method':matrix_product_method,
                 'linear_solve_method':'GMRES'}
 
+NMS_PWA_GMRES_settings = NMS_PWA_settings.copy()
+NMS_PWA_GMRES_settings['linear_solve_method'] = 'GMRES'
+
 InteractionSolver_settings = {'UA':UA_settings,
                               'NMS':NMS_settings,
                               'IMS':IMS_settings,
                               'PAA':PAA_settings,
                               'NMS+PWA':NMS_PWA_settings,
+                              'NMS+PWA (LU)':NMS_PWA_settings,
+                              'NMS+PWA (GMRES)':NMS_PWA_GMRES_settings,
                               'NMS+IDCA':NMS_IDCA_GMRES_settings,
                               'NMS+IDCA (LU)':NMS_IDCA_settings,
                               'NMS+IDCA (GMRES)':NMS_IDCA_GMRES_settings,
@@ -226,4 +241,6 @@ InteractionSolver_settings = {'UA':UA_settings,
                               'NMS+MBEA':NMS_MBEA_settings,
                               'NMS+MBEA ($N_\mathrm{b}=2$)':NMS_MBEA_settings,
                               'NMS+MBEA ($N_\mathrm{b}=3$)':NMS_MBEA_3_settings,
-                              'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings} 
+                              'NMS+MBEA+IDCA':NMS_MBEA_IDCA_settings,
+                              'NMS+MBEA+IDCA ($N_\mathrm{b}=2$)':NMS_MBEA_IDCA_settings,
+                              'NMS+MBEA+IDCA ($N_\mathrm{b}=3$)':NMS_MBEA_3_IDCA_settings,} 

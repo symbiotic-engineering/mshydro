@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.special import hankel2e 
+from scipy.special import hankel2e, hankel1e 
 
 class BesselFunctions:
 
@@ -9,6 +9,10 @@ class BesselFunctions:
     @staticmethod
     def H2e(order, arg):
         return hankel2e(order, arg) * np.exp(-1j * arg)
+
+    @staticmethod
+    def H1e(order, arg):
+        return hankel1e(order, arg) * np.exp(1j * arg)
 
     @staticmethod
     def H2eEnvelope(k0Lij):
