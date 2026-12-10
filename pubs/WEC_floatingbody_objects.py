@@ -10,11 +10,24 @@ from src.mshydro.defaultvalues import _default_environment_settings
 
 # functions that generate floatingbody objects for specific WECs
 
+def _generate_fine_lid(hull_mesh, lid_z, refinement=0.5, near_waterline_depth=2.0):
+    # generate_lid keeps only lid panels whose vertices are all inside the waterline,
+    # so coarse lid panels leave an uncovered band near the hull. Size lid panels from
+    # the hull panels near the waterline (not the whole hull, whose deep panels are
+    # larger) and refine them, so the lid follows the waterline closely and still
+    # scales with mesh_size_factor.
+    near_wl = hull_mesh.faces_centers[:, 2] > lid_z - near_waterline_depth
+    hull_radius = np.mean(hull_mesh.faces_radiuses[near_wl])
+    return hull_mesh.generate_lid(z=lid_z, faces_max_radius=refinement*hull_radius)
+
 def RM3_floatingbody(mesh_size_factor=0.3,
                      dofs = ["float Heave"],
                      rho=_default_environment_settings["rho"],
                      g=_default_environment_settings["g"],
-                     show_plot=False):
+                     show_plot=False,
+                     spar_float_gap=0.5):
+    # spar_float_gap: radial clearance between the spar and the float hole [m].
+    # Must be > 0 so the spar and float walls do not coincide in the BEM mesh.
     # This is based on WecOptTool LUPA example https://github.com/sandialabs/WecOptTool/blob/main/examples/tutorial_3_LUPA.ipynb
     # RM3 dimensions from https://www.sandia.gov/app/uploads/sites/273/SAND2014-9040-RMP-REPORT.pdf
 
@@ -29,7 +42,7 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     h1_float = 4  # height of cylindrical portion [m]
     h2_float = 1.2 # height of slanted portion [m]
     float_freeboard = 2 # vertical distance above surface (rough approximation) [m] 
-    r3_float = 6/2  # hole radius for spar [m] 
+    r3_float = 6/2 + spar_float_gap  # hole radius for spar = spar radius + gap [m]
     with pygmsh.occ.Geometry() as geom:
         gmsh.option.setNumber('Mesh.MeshSizeFactor', mesh_size_factor)
         cyl = geom.add_cylinder([0, 0, 0], [0, 0, -h1_float], r1_float)
@@ -44,7 +57,7 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     # lid
     mesh_obj = load_from_meshio(mesh_float, 'float').immersed_part()
     hull_mesh, lid_mesh = mesh_obj.extract_lid()
-    lid_mesh = hull_mesh.generate_lid(z=lid_z)
+    lid_mesh = _generate_fine_lid(hull_mesh, lid_z)
 
     # floating body
     float_fb = cpt.FloatingBody(mesh=hull_mesh, lid_mesh=lid_mesh, name="float")
@@ -65,7 +78,9 @@ def RM3_floatingbody(mesh_size_factor=0.3,
         spar = geom.add_cylinder([0, 0, 0], [0, 0, -h1_spar], r1_spar)
         plate = geom.add_cylinder([0, 0, -h1_spar], [0, 0, -h2_spar], r2_spar)
         geom.translate(spar, [0, 0, above_spar + float_freeboard + mesh_shift])
-        geom.translate(plate, [0, 0, above_spar + float_freeboard + mesh_shift]) 
+        geom.translate(plate, [0, 0, above_spar + float_freeboard + mesh_shift])
+        # union so the spar-plate interface is not meshed as internal panels
+        geom.boolean_union([spar, plate])
         mesh_spar = geom.generate_mesh()
 
 
@@ -73,7 +88,7 @@ def RM3_floatingbody(mesh_size_factor=0.3,
     # lid
     mesh_obj = load_from_meshio(mesh_spar, 'spar').immersed_part()
     hull_mesh, lid_mesh = mesh_obj.extract_lid()
-    lid_mesh = hull_mesh.generate_lid(z=lid_z)
+    lid_mesh = _generate_fine_lid(hull_mesh, lid_z)
 
     # floating body
     spar_fb = cpt.FloatingBody(mesh=hull_mesh, lid_mesh=lid_mesh, name="spar")
