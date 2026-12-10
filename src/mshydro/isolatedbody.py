@@ -580,9 +580,11 @@ class IsolatedBodySolver:
             a_P_vec = a_P_mat.flatten()
             a_D_vec = a_D_mat.flatten()
             G = np.zeros((len(F_ex_vec),(2*M+1)), dtype=np.complex128)
-            D = np.zeros(((2*M+1),(2*M+1)), dtype=np.complex128)
+            # heave of an axisymmetric body is excited only by the m=0 incident mode
+            # (surge/sway/pitch/roll would need the m=+-1 entries instead)
             G[:,M] = F_ex_vec/a_P_vec[M]
-            D[:,M] = a_D_vec/a_P_vec[M]
+            # axisymmetric body: incident mode m scatters only into mode m, so D is diagonal
+            D = np.diag(a_D_vec/a_P_vec)
         elif len(betas)>1:
             G = MatrixOperations().linear_solve(A=a_P_mat.T,b=F_ex_mat.T,method="pseudo_inverse").T
             D = MatrixOperations().linear_solve(A=a_P_mat.T,b=a_D_mat.T,method="pseudo_inverse").T
