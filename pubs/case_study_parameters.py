@@ -64,7 +64,8 @@ def get_convergence_params(WEC_type):
 
 # InteractionSolver settings
 IMS_max_order = 500
-IMS_conv_perc = 1e-1 # the percent that the diffracted wave
+# IMS_conv_perc = 1e-1
+IMS_conv_perc = 1e0 # the percent that the diffracted wave
                      # coeffs must converge between orders of scattering [%]
 cut_off_perc = None # percent that velocity potential should decay before neglecting interactions between another WEC [%]
 cut_off_distance = 600 # distance that interactions are cut off [m]

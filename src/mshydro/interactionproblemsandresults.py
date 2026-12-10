@@ -66,10 +66,11 @@ class PlaneWaveRadiationInteractionProblem(PlaneWaveInteractionProblem):
 
 # results
 class InteractionResult:
-    def __init__(self, *, interactionproblem=None, force=None, scattering_order=None):
+    def __init__(self, *, interactionproblem=None, force=None, scattering_order=None, scattering_convergence=None):
         self.interactionproblem = interactionproblem
         self.force = force
         self.scattering_order = scattering_order
+        self.scattering_convergence = scattering_convergence
 
 class DiffractionInteractionResult:
     pass 

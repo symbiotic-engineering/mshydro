@@ -150,6 +150,7 @@ class InteractionSolver:
         a_D_eff_all_orders = np.zeros((D_times_T_mat.shape[0],max_s), dtype=np.complex128)
               
         eps = 1e-14  # Absolute threshold for numerical zero (avoid divisions with zero)
+        c_s_list = []
         for s in range(max_s):
             if s==0:
                 a_D_eff_all_orders[:,0] = D_eff_mat @ a_A_eff 
@@ -168,11 +169,12 @@ class InteractionSolver:
                     continue
 
                 c = 100 * num/den
+                c_s_list.append(c)
 
                 if c < perc_conv:
                     break
     
-        return a_D_eff, s
+        return a_D_eff, s, c_s_list
     
 
 
@@ -189,14 +191,15 @@ class InteractionSolver:
                                       D_eff_mask,
                                       T_eff_mask,
                                       a_A_eff)
-            s = None                
+            s = None   
+            c_s_list = None             
         elif self.multiple_scattering_method=='iterative':
-            a_D_eff, s = self.IMS_solver(D_eff,
+            a_D_eff, s, c_s_list = self.IMS_solver(D_eff,
                                          T_eff,
                                          D_eff_mask,
                                          T_eff_mask,
                                          a_A_eff)
-        return a_D_eff, s
+        return a_D_eff, s, c_s_list
     
     
     def compute_force_from_cylindrical_waves(self, a_A_global, a_D_global, T_global, G_global):
@@ -230,29 +233,31 @@ class InteractionSolver:
                 a_A_I_global = interactionproblem.a_A_I_global
                 if self.maximum_scattering_order==0: # UA
                     a_D_global = None
-                    s = 0                    
+                    s = 0  
+                    c_s_list = None                  
                 else:
-                    a_D_global, s = self.MS_solver(D_eff=D_global,
+                    a_D_global, s, c_s_list = self.MS_solver(D_eff=D_global,
                                                     T_eff=T_global,
                                                     D_eff_mask=D_global_mask,
                                                     T_eff_mask=T_global_mask,
                                                     a_A_eff=a_A_I_global,
                                                     )
-                    print(f"NMS a_D_global: {np.round(np.abs(a_D_global),5)}")
                 force = self.compute_force_from_cylindrical_waves(a_A_I_global, a_D_global, T_global, G_global)
                 result = CylindricalWaveDiffractionInteractionResult(
                     interactionproblem=interactionproblem,
                     a_D_global=a_D_global,
                     force=force,
-                    scattering_order=s)
+                    scattering_order=s,
+                    scattering_convergence=c_s_list)
                 
             elif isinstance(interactionproblem,CylindricalWaveRadiationInteractionProblem):
                 a_A_R_global = interactionproblem.a_A_R_global
                 if self.maximum_scattering_order==0: # UA
                     a_D_global = None
-                    s = 0                    
+                    s = 0   
+                    c_s_list = None                  
                 else:
-                    a_D_global, s = self.MS_solver(D_eff=D_global,
+                    a_D_global, s, c_s_list = self.MS_solver(D_eff=D_global,
                                                     T_eff=T_global,
                                                     D_eff_mask=D_global_mask,
                                                     T_eff_mask=T_global_mask,
@@ -266,7 +271,8 @@ class InteractionSolver:
                     interactionproblem=interactionproblem,
                     a_D_global=a_D_global,
                     force=force,
-                    scattering_order=s) 
+                    scattering_order=s,
+                    scattering_convergence=c_s_list) 
                            
         if isinstance(interactionproblem,PlaneWaveInteractionProblem):
             D_P_global = interactionproblem.D_P_global
@@ -276,7 +282,7 @@ class InteractionSolver:
 
             if isinstance(interactionproblem,PlaneWaveDiffractionInteractionProblem):
                 a_A_I_global = interactionproblem.a_A_I_global
-                a_P_global, s = self.MS_solver(D_eff=D_P_global,
+                a_P_global, s, c_s_list = self.MS_solver(D_eff=D_P_global,
                                                T_eff=E_global,
                                                D_eff_mask=D_P_global_mask,
                                                T_eff_mask=E_global_mask,
@@ -287,11 +293,12 @@ class InteractionSolver:
                     interactionproblem=interactionproblem,
                     a_P_global=a_P_global,
                     force=force,
-                    scattering_order=s)                
+                    scattering_order=s,
+                    scattering_convergence=c_s_list)                
 
             elif isinstance(interactionproblem,PlaneWaveRadiationInteractionProblem):
                 a_A_R_global = interactionproblem.a_A_R_global
-                a_P_global, s = self.MS_solver(D_eff=D_P_global,
+                a_P_global, s, c_s_list = self.MS_solver(D_eff=D_P_global,
                                                 T_eff=E_global,
                                                 D_eff_mask=D_P_global_mask,
                                                 T_eff_mask=E_global_mask,
@@ -304,7 +311,8 @@ class InteractionSolver:
                     interactionproblem=interactionproblem,
                     a_P_global=a_P_global,
                     force=force,
-                    scattering_order=s)
+                    scattering_order=s,
+                    scattering_convergence=c_s_list)
         return result
     
     def solve_group_of_problems(self, group):
