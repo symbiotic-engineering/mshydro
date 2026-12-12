@@ -13,6 +13,7 @@ import xarray as xr
 from .floatingbodyfunctions import FloatingBodyFunctions
 from .besselfunctions import BesselFunctions
 from .matrixoperations import MatrixOperations
+from .runtimetracker import RuntimeTracker
 
 folder_path = "CACHED_IsolatedBody_Objects"
 
@@ -233,9 +234,11 @@ class IsolatedBody:
                                         rho=_default_environment_settings["rho"],
                                         g=_default_environment_settings["g"],
                                         use_saved_isolatedbodies=_default_isolated_body_solver_settings["use_saved_isolatedbodies"],
-                                        save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"]):    
-        
-        
+                                        save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"],
+                                        tracker=None):
+        # tracker: RuntimeTracker that records the time of each stage below (a new one if None)
+        tracker = tracker or RuntimeTracker()
+
         h=water_depth
         M=truncation_order
 
@@ -251,25 +254,35 @@ class IsolatedBody:
                                                 z_axisymmetry=z_axisymmetry,
                                                 truncation_order=truncation_order,
                                                 use_saved_isolatedbodies=use_saved_isolatedbodies,
-                                                save_isolatedbodies=save_isolatedbodies)
-        
-        results, isolated_hydrodynamic_coefficients = isolatedbodysolver.solve_LPF_problems_for_unique_body(self.floatingbody,
-                                                                                                            omegas,
-                                                                                                            betas,
-                                                                                                            water_depth=water_depth,
-                                                                                                            rho=rho,
-                                                                                                            g=g)
-        list_of_potentials = isolatedbodysolver.compute_all_potentials(self.floatingbody,
-                                                                       results,
-                                                                       N_theta,
-                                                                       N_h)
-        
-        wave_coefficient_vector_list = isolatedbodysolver.compute_wave_coefficient_vectors(results,
-                                                                                           list_of_potentials,
-                                                                                           N_theta,
-                                                                                           N_h,
-                                                                                           M)
+                                                save_isolatedbodies=save_isolatedbodies,
+                                                tracker=tracker)
 
+        with tracker.monitor("isolated: BEM solve (Capytaine solve_all)"):
+            results, isolated_hydrodynamic_coefficients = isolatedbodysolver.solve_LPF_problems_for_unique_body(self.floatingbody,
+                                                                                                                omegas,
+                                                                                                                betas,
+                                                                                                                water_depth=water_depth,
+                                                                                                                rho=rho,
+                                                                                                                g=g)
+        with tracker.monitor("isolated: potentials on fitting cylinder (compute_potential)"):
+            list_of_potentials = isolatedbodysolver.compute_all_potentials(self.floatingbody,
+                                                                           results,
+                                                                           N_theta,
+                                                                           N_h)
+
+        with tracker.monitor("isolated: fit wave coefficients"):
+            wave_coefficient_vector_list = isolatedbodysolver.compute_wave_coefficient_vectors(results,
+                                                                                               list_of_potentials,
+                                                                                               N_theta,
+                                                                                               N_h,
+                                                                                               M)
+
+        with tracker.monitor("isolated: assemble arrays and D, G"):
+            self._assemble_isolated_arrays(isolatedbodysolver, results, isolated_hydrodynamic_coefficients,
+                                           wave_coefficient_vector_list, omegas, betas, N_beta, M, h)
+
+    def _assemble_isolated_arrays(self, isolatedbodysolver, results, isolated_hydrodynamic_coefficients,
+                                  wave_coefficient_vector_list, omegas, betas, N_beta, M, h):
         # Assemble arrays of data
         influenced_dofs = np.array(isolated_hydrodynamic_coefficients.influenced_dof.values)
         radiating_dofs = np.array(isolated_hydrodynamic_coefficients.radiating_dof.values)
@@ -337,9 +350,11 @@ class IsolatedBodySolver:
                  truncation_order=_default_isolated_body_solver_settings["truncation_order"],
                  use_saved_isolatedbodies=_default_isolated_body_solver_settings["use_saved_isolatedbodies"],
                  save_isolatedbodies=_default_isolated_body_solver_settings["save_isolatedbodies"],
-                 z_axisymmetry=_default_isolated_body_solver_settings["z_axisymmetry"]):
+                 z_axisymmetry=_default_isolated_body_solver_settings["z_axisymmetry"],
+                 tracker=None):
 
         # instance variables
+        self.tracker = tracker or RuntimeTracker() # records the time of each stage of compute_isolated_properties
         self.N_beta = N_beta # number of wave directions to probe a body with
         self.N_theta = N_theta # number of points in theta direction that the velocity potential is sampled at
         self.N_h = N_h # number of points in z direction (vertical) that the velocity potential is sampled at
@@ -392,56 +407,61 @@ class IsolatedBodySolver:
         truncation_order=self.truncation_order 
         h=water_depth
 
-        unique_floatingbody_list, N_beta_list, N_theta_list, N_h_list, z_axisymmetry_list = FloatingBodyFunctions.identify_unique_floatingbodies(
-                                                                                        floatingbody_list=floatingbody_list,
-                                                                                        N_beta_list=N_beta_list,
-                                                                                        N_theta_list=N_theta_list,
-                                                                                        N_h_list=N_h_list,
-                                                                                        z_axisymmetry_list=z_axisymmetry_list)
+        tracker = self.tracker
+        with tracker.monitor("isolated: identify unique bodies"):
+            unique_floatingbody_list, N_beta_list, N_theta_list, N_h_list, z_axisymmetry_list = FloatingBodyFunctions.identify_unique_floatingbodies(
+                                                                                            floatingbody_list=floatingbody_list,
+                                                                                            N_beta_list=N_beta_list,
+                                                                                            N_theta_list=N_theta_list,
+                                                                                            N_h_list=N_h_list,
+                                                                                            z_axisymmetry_list=z_axisymmetry_list)
            
         unique_isolatedbody_list = []
         for floatingbody, N_beta, N_theta, N_h, z_axisymmetry in zip(unique_floatingbody_list, N_beta_list, N_theta_list, N_h_list, z_axisymmetry_list):
             isolatedbody = IsolatedBody(floatingbody=floatingbody)
-            sig = isolatedbody.generate_signature(omegas=omegas,
-                                        water_depth=h,
-                                        rho=rho,
-                                        g=g,
-                                        N_beta=N_beta,
-                                        N_theta=N_theta,
-                                        N_h=N_h,
-                                        z_axisymmetry=z_axisymmetry,
-                                        truncation_order=truncation_order)
-
-
-
-            
+            with tracker.monitor("isolated: cache signature"):
+                sig = isolatedbody.generate_signature(omegas=omegas,
+                                            water_depth=h,
+                                            rho=rho,
+                                            g=g,
+                                            N_beta=N_beta,
+                                            N_theta=N_theta,
+                                            N_h=N_h,
+                                            z_axisymmetry=z_axisymmetry,
+                                            truncation_order=truncation_order)
 
             if self.use_saved_isolatedbodies:
-                generated_isolatedbody = isolatedbody.load_by_signature(folder_path, sig)
+                with tracker.monitor("isolated: load cache"):
+                    generated_isolatedbody = isolatedbody.load_by_signature(folder_path, sig)
 
             else:
                 generated_isolatedbody = None
 
             if generated_isolatedbody is None:
                 generated_isolatedbody = isolatedbody
-                generated_isolatedbody.generate_hydrodynamic_properties(omegas,
-                                            N_beta=N_beta,
-                                            N_theta=N_theta,
-                                            N_h=N_h,
-                                            z_axisymmetry=z_axisymmetry,
-                                            truncation_order=truncation_order,
-                                            water_depth=water_depth,
-                                            rho=rho,
-                                            g=g)
-                generated_isolatedbody.save_by_signature(folder_path, sig)
+                with tracker.monitor("isolated: generate hydrodynamic properties (total)"):
+                    generated_isolatedbody.generate_hydrodynamic_properties(omegas,
+                                                N_beta=N_beta,
+                                                N_theta=N_theta,
+                                                N_h=N_h,
+                                                z_axisymmetry=z_axisymmetry,
+                                                truncation_order=truncation_order,
+                                                water_depth=water_depth,
+                                                rho=rho,
+                                                g=g,
+                                                tracker=tracker)
+                with tracker.monitor("isolated: save cache"):
+                    generated_isolatedbody.save_by_signature(folder_path, sig)
                 
             if self.save_isolatedbodies:
-                generated_isolatedbody.save_by_signature(folder_path, sig)
+                with tracker.monitor("isolated: save cache"):
+                    generated_isolatedbody.save_by_signature(folder_path, sig)
 
             generated_isolatedbody.generate_name()
             unique_isolatedbody_list.append(generated_isolatedbody)
 
-        isolatedbody_list = self.generate_all_isolated_bodies(floatingbody_list, unique_isolatedbody_list)
+        with tracker.monitor("isolated: match bodies to unique bodies"):
+            isolatedbody_list = self.generate_all_isolated_bodies(floatingbody_list, unique_isolatedbody_list)
 
         return isolatedbody_list
     

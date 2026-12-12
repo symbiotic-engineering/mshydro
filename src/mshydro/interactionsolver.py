@@ -736,8 +736,9 @@ class InteractionSolver:
                                         truncation_order=M,
                                         use_saved_isolatedbodies=self.use_saved_isolatedbodies,
                                         save_isolatedbodies=self.save_isolatedbodies,
-                                        z_axisymmetry=z_axisymmetry)
-                
+                                        z_axisymmetry=z_axisymmetry,
+                                        tracker=self.tracker) # stage timings appear in this solver's runtimes
+
                 isolatedbody_list = ibs.compute_isolated_properties(floatingbody_list,
                                                                     omegas,
                                                                     water_depth=water_depth,
