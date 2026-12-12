@@ -1,0 +1,195 @@
+"""Tests of the isolated-body wave-coefficient transformations.
+
+1. orient_isolatedbody: the diffraction transfer matrix D, force transfer matrix G
+   and radiated wave coefficients a_R of a non-axisymmetric body, rotated with
+   orient_isolatedbody, must match those computed directly from the rotated mesh.
+
+2. Axisymmetric shortcut: for a heaving axisymmetric body, D and G computed from a
+   single incident wave direction (diagonal D, G only in the m=0 column) must match
+   those fitted from many incident wave directions.
+
+Each test saves a figure of the normalised error |X_test - X_ref| / max|X_ref| in
+this folder. Run with:  python -m pytest test/test_isolatedbody_transforms.py
+"""
+import os
+import sys
+import logging
+
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.colors import LogNorm
+import capytaine as cpt
+import pytest
+
+TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(TEST_DIR))
+from src.mshydro.isolatedbody import IsolatedBody  # noqa: E402
+
+logging.getLogger("capytaine").setLevel(logging.ERROR)
+
+OMEGA = 1.5          # [rad/s]
+WATER_DEPTH = 50.0   # [m]
+M = 5                # truncation order
+N_BETA_MANY = 16     # incident directions for the least-squares fit (>= 2M+1)
+N_THETA = 60         # points around the fitting cylinder
+N_H = 30             # points down the fitting cylinder
+
+# Tolerances on the error normalised by the largest entry of each reference
+# quantity. The rotated and unrotated bodies use the same mesh, so BEM is the same
+# up to round-off; what remains is the error of sampling the fitted potential on a
+# fixed grid around the cylinder.
+ORIENT_RTOL = 1e-3
+ORIENT_ATOL_FRACTION = 1e-3
+# The single-direction shortcut assumes exact axisymmetry; the panel mesh has
+# 24-fold symmetry, so off-diagonal terms of the many-direction fit are not exactly 0.
+AXISYM_RTOL = 1e-3
+AXISYM_ATOL_FRACTION = 1e-3
+
+
+def _properties(fb, N_beta):
+    ib = IsolatedBody(floatingbody=fb, name=fb.name)
+    ib.generate_hydrodynamic_properties(
+        np.array([OMEGA]), N_beta=N_beta, N_theta=N_THETA, N_h=N_H,
+        truncation_order=M, water_depth=WATER_DEPTH,
+        use_saved_isolatedbodies=False, save_isolatedbodies=False)
+    return ib
+
+
+def _box(name):
+    # Off-centre, non-square box: neither axisymmetric nor mirror symmetric about
+    # the origin, so a wrong sign or index in the rotation cannot cancel out.
+    mesh = cpt.mesh_parallelepiped(size=(4.0, 2.0, 3.0), center=(0.5, 0.3, 0.0),
+                                   resolution=(8, 4, 6), name=f"{name}_mesh")
+    fb = cpt.FloatingBody(mesh=mesh, name=name).immersed_part()
+    fb.center_of_mass = np.zeros(3)
+    fb.rotation_center = np.zeros(3)
+    fb.add_all_rigid_body_dofs()
+    return fb
+
+
+def _vertical_cylinder(name):
+    mesh = cpt.mesh_vertical_cylinder(length=4.0, radius=2.0, center=(0, 0, 0),
+                                      resolution=(3, 24, 8), name=f"{name}_mesh")
+    fb = cpt.FloatingBody(mesh=mesh, name=name).immersed_part()
+    fb.add_translation_dof(name="Heave")
+    return fb
+
+
+def _normalised_error(test, ref):
+    return np.abs(test - ref) / np.max(np.abs(ref))
+
+
+def _assert_close(test, ref, rtol, atol_fraction, label):
+    np.testing.assert_allclose(test, ref, rtol=rtol,
+                               atol=atol_fraction * np.max(np.abs(ref)),
+                               err_msg=label)
+
+
+def _plot_errors(panels, title, filename):
+    fig, axes = plt.subplots(1, len(panels), figsize=(5 * len(panels), 4.5))
+    m_labels = np.arange(-M, M + 1)
+    for ax, (name, err, xlabel, xticks, ylabel, yticks) in zip(np.atleast_1d(axes), panels):
+        im = ax.imshow(np.maximum(err, 1e-16), norm=LogNorm(vmin=1e-12, vmax=1.0),
+                       cmap="viridis", aspect="auto")
+        ax.set_title(f"{name}\nmax error = {err.max():.1e}")
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        ax.set_xticks(range(len(xticks)), xticks, rotation=90 if len(xticks) <= 6 else 0)
+        ax.set_yticks(range(len(yticks)), yticks)
+        fig.colorbar(im, ax=ax, label="|test - reference| / max|reference|")
+    fig.suptitle(title)
+    fig.tight_layout()
+    fig.savefig(os.path.join(TEST_DIR, filename), dpi=150)
+    plt.close(fig)
+    return m_labels
+
+
+@pytest.mark.parametrize("gamma", [np.pi / 5, -2 * np.pi / 3])
+def test_orient_isolatedbody_matches_rotated_mesh(gamma):
+    # Reference: BEM of the rotated mesh. Capytaine rotates the DOFs with the body,
+    # so they stay body-fixed, which is what orient_isolatedbody assumes.
+    unrotated = _properties(_box("box"), N_BETA_MANY)
+    rotated_fb = _box("box").rotated_z(gamma)
+    rotated_fb.name = "box"
+    reference = _properties(rotated_fb, N_BETA_MANY)
+
+    oriented = unrotated.copy(name="box")
+    oriented.orient_isolatedbody(0.0, 0.0, gamma)
+
+    D_test, D_ref = oriented.diffraction_transfer_matrix[:, :, 0], reference.diffraction_transfer_matrix[:, :, 0]
+    G_test, G_ref = oriented.force_transfer_matrix[:, :, 0], reference.force_transfer_matrix[:, :, 0]
+    R_test, R_ref = oriented.radiated_wave_coefficients[:, :, 0], reference.radiated_wave_coefficients[:, :, 0]
+
+    m = [str(v) for v in range(-M, M + 1)]
+    dofs = [str(d) for d in reference.radiating_dofs]
+    _plot_errors(
+        [("Diffraction transfer D", _normalised_error(D_test, D_ref), "incident mode n", m, "scattered mode m", m),
+         ("Force transfer G", _normalised_error(G_test, G_ref), "incident mode n", m, "DOF", dofs),
+         ("Radiated wave coeffs a_R", _normalised_error(R_test, R_ref), "radiating DOF", dofs, "mode m", m)],
+        f"orient_isolatedbody vs rotated mesh, box, gamma = {np.degrees(gamma):.0f} deg, omega = {OMEGA} rad/s",
+        f"orient_isolatedbody_error_gamma_{np.degrees(gamma):.0f}deg.png")
+
+    # A, B do not change under rotation with body-fixed DOFs.
+    # (BEM itself is rotation invariant only to ~1e-6 of the largest entry.)
+    np.testing.assert_allclose(unrotated.added_mass, reference.added_mass, rtol=1e-5,
+                               atol=1e-5 * np.abs(reference.added_mass).max())
+    _assert_close(D_test, D_ref, ORIENT_RTOL, ORIENT_ATOL_FRACTION, "diffraction transfer matrix")
+    _assert_close(G_test, G_ref, ORIENT_RTOL, ORIENT_ATOL_FRACTION, "force transfer matrix")
+    _assert_close(R_test, R_ref, ORIENT_RTOL, ORIENT_ATOL_FRACTION, "radiated wave coefficients")
+
+
+@pytest.mark.parametrize("X_j, Y_j", [(5.5, 1.3), (-4.0, 3.5), (-5.0, -2.0), (3.0, -4.5),
+                                      (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0)])
+def test_T_matrix_matches_graf_addition_theorem(X_j, Y_j):
+    """The outgoing modes of a source body j, re-expanded with GlobalData's T matrix as
+    incident modes about a receiver body i, must equal the exact outgoing modes. Layouts
+    cover every quadrant and both axes, so a mirrored angle (sign error) cannot pass."""
+    from scipy.special import hankel1, jv
+    from src.mshydro.globaldata import GlobalData
+
+    class _Body:  # assemble_global_T_matrix only needs each body's fitting radius
+        maximum_radial_distance = 1.0
+
+    k_0, M_T, M_check = 1.0, 25, 5
+    X_i, Y_i = 0.0, 0.0
+    data = GlobalData(isolatedbody_list=[_Body(), _Body()],
+                      X_locations=np.array([X_i, X_j]), Y_locations=np.array([Y_i, Y_j]),
+                      wavenumbers=np.array([k_0]), num_bodies=2, truncation_order=M_T)
+    data.assemble_global_T_matrix()
+    T = data.T_global[0, 1, :, :, 0]  # receiver body 0 (i), source body 1 (j)
+
+    # field point near the receiver, in both local coordinate systems
+    r_i, theta_i = 2.7, np.pi / 6
+    x, y = X_i + r_i * np.cos(theta_i), Y_i + r_i * np.sin(theta_i)
+    r_j, theta_j = np.hypot(x - X_j, y - Y_j), np.arctan2(y - Y_j, x - X_j)
+
+    modes = np.arange(-M_T, M_T + 1)
+    incident_i = jv(modes, k_0 * r_i) * np.exp(1j * modes * theta_i)
+    exact_j = hankel1(modes, k_0 * r_j) * np.exp(1j * modes * theta_j)
+    reexpanded_j = T.T @ incident_i  # outgoing mode n of j = sum_m T[m,n] J_m e^{i m theta_i}
+
+    # compare low-order modes only; truncating the sum at M_T limits the high ones
+    keep = slice(M_T - M_check, M_T + M_check + 1)
+    np.testing.assert_allclose(reexpanded_j[keep], exact_j[keep], rtol=0,
+                               atol=1e-4 * np.abs(exact_j[keep]).max())
+
+
+def test_axisymmetric_single_direction_matches_many_directions():
+    single = _properties(_vertical_cylinder("cylinder"), 1)
+    many = _properties(_vertical_cylinder("cylinder"), N_BETA_MANY)
+
+    D_test, D_ref = single.diffraction_transfer_matrix[:, :, 0], many.diffraction_transfer_matrix[:, :, 0]
+    G_test, G_ref = single.force_transfer_matrix[:, :, 0], many.force_transfer_matrix[:, :, 0]
+
+    m = [str(v) for v in range(-M, M + 1)]
+    dofs = [str(d) for d in many.influenced_dofs]
+    _plot_errors(
+        [("Diffraction transfer D", _normalised_error(D_test, D_ref), "incident mode n", m, "scattered mode m", m),
+         ("Force transfer G", _normalised_error(G_test, G_ref), "incident mode n", m, "DOF", dofs)],
+        f"1 incident direction vs {N_BETA_MANY}, heaving vertical cylinder, omega = {OMEGA} rad/s",
+        "axisymmetric_D_G_error.png")
+
+    _assert_close(D_test, D_ref, AXISYM_RTOL, AXISYM_ATOL_FRACTION, "diffraction transfer matrix")
+    _assert_close(G_test, G_ref, AXISYM_RTOL, AXISYM_ATOL_FRACTION, "force transfer matrix")

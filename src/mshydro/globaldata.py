@@ -216,8 +216,12 @@ class GlobalData:
             # 6. Gather Hankel values to (K, K, P) matrix structure
             H_vals = H_unique[lookup_indices, :]
 
-            # Exact phase calculation matching original
-            phase_vals = np.exp(1j * diff_T_3d * (alpha_vals[None, None, :] + np.pi))
+            # Graf's addition theorem. T_global[i,j][m,n] maps outgoing mode n of source body j to
+            # incident mode m at receiver body i (the transpose of T_ij in the paper):
+            #   T_global[i,j][m,n] = H_{n-m}(k L_ij) e^{i(n-m) alpha_ij}
+            #                      = H_{m-n}(k L_ij) e^{-i(m-n)(alpha_ij + pi)},
+            # with alpha_ij = atan2(Y_i - Y_j, X_i - X_j) pointing from source j to receiver i.
+            phase_vals = np.exp(-1j * diff_T_3d * (alpha_vals[None, None, :] + np.pi))
 
             T_active = H_vals * phase_vals  # Shape: (K, K, P)
 
