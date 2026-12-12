@@ -193,3 +193,44 @@ def test_axisymmetric_single_direction_matches_many_directions():
 
     _assert_close(D_test, D_ref, AXISYM_RTOL, AXISYM_ATOL_FRACTION, "diffraction transfer matrix")
     _assert_close(G_test, G_ref, AXISYM_RTOL, AXISYM_ATOL_FRACTION, "force transfer matrix")
+
+
+def test_compute_all_potentials_matches_capytaine_compute_potential():
+    """compute_all_potentials reuses one Green function matrix per frequency. Guard against a
+    Capytaine change by comparing with Capytaine's own compute_potential, result by result."""
+    from src.mshydro.isolatedbody import IsolatedBodySolver
+
+    hull = cpt.mesh_parallelepiped(size=(4.0, 2.0, 3.0), center=(0.5, 0.3, 0.0),
+                                   resolution=(8, 4, 6)).immersed_part()
+    fb = cpt.FloatingBody(mesh=hull, lid_mesh=hull.generate_lid(z=-0.05), name="box")
+    fb.center_of_mass = np.zeros(3)
+    fb.rotation_center = np.zeros(3)
+    fb.add_translation_dof(name="Surge")
+    fb.add_translation_dof(name="Heave")
+
+    omegas = np.array([0.8, 1.5])
+    betas = np.array([0.0, 2.0])
+    solver = IsolatedBodySolver(N_theta=20, N_h=15)
+    results, _ = solver.solve_LPF_problems_for_unique_body(fb, omegas, betas, water_depth=WATER_DEPTH)
+    potentials = solver.compute_all_potentials(fb, results, 20, 15)
+
+    r_0 = solver.get_max_radial_dim(fb.mesh)
+    theta, z = np.meshgrid(np.linspace(0, 2 * np.pi, 20), IsolatedBodySolver.compute_z_vals(15, WATER_DEPTH), indexing="ij")
+    points = np.column_stack([(r_0 * np.cos(theta)).ravel(), (r_0 * np.sin(theta)).ravel(), z.ravel()])
+    assert len(potentials) == len(results) == len(omegas) * (len(betas) + 2)
+    for res, phi in zip(results, potentials):
+        expected = cpt.BEMSolver().compute_potential(points, res).reshape(20, 15)
+        np.testing.assert_allclose(phi, expected, rtol=1e-10, atol=1e-12 * np.abs(expected).max())
+
+
+@pytest.mark.parametrize("save", [False, True])
+def test_compute_isolated_properties_respects_save_flag(save, tmp_path, monkeypatch):
+    """A newly generated body is written to the cache only when save_isolatedbodies=True."""
+    from src.mshydro.isolatedbody import IsolatedBodySolver
+    monkeypatch.chdir(tmp_path)  # the cache folder is relative to the working directory
+    solver = IsolatedBodySolver(N_beta=1, N_theta=12, N_h=8, truncation_order=2,
+                                use_saved_isolatedbodies=False, save_isolatedbodies=save)
+    solver.compute_isolated_properties([_vertical_cylinder("cylinder")], np.array([OMEGA]),
+                                       water_depth=WATER_DEPTH)
+    cache_files = list((tmp_path / "CACHED_IsolatedBody_Objects").glob("*.joblib"))
+    assert len(cache_files) == (1 if save else 0)

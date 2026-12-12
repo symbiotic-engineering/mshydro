@@ -264,7 +264,7 @@ class IsolatedBody:
                                                                                                                 water_depth=water_depth,
                                                                                                                 rho=rho,
                                                                                                                 g=g)
-        with tracker.monitor("isolated: potentials on fitting cylinder (compute_potential)"):
+        with tracker.monitor("isolated: potentials on fitting cylinder"):
             list_of_potentials = isolatedbodysolver.compute_all_potentials(self.floatingbody,
                                                                            results,
                                                                            N_theta,
@@ -450,10 +450,8 @@ class IsolatedBodySolver:
                                                 rho=rho,
                                                 g=g,
                                                 tracker=tracker)
-                with tracker.monitor("isolated: save cache"):
-                    generated_isolatedbody.save_by_signature(folder_path, sig)
-                
-            if self.save_isolatedbodies:
+
+            if self.save_isolatedbodies: # only write to the cache when asked to
                 with tracker.monitor("isolated: save cache"):
                     generated_isolatedbody.save_by_signature(folder_path, sig)
 
@@ -527,7 +525,26 @@ class IsolatedBodySolver:
         point_coordinates = np.column_stack([x.ravel(), y.ravel(), z.ravel()])
 
         # Do not complex conjugate since interaction theory and Captytaine use e^(-i omega t)!!!
-        list_of_potentials = [cpt.BEMSolver().compute_potential(point_coordinates, res).reshape(N_theta,N_h) for res in results]
+        # This is what cpt.BEMSolver().compute_potential(point_coordinates, res) computes, but the
+        # Green function matrix S (points x panels) depends only on the points, the mesh and the
+        # wavenumber, so it is built once per frequency and reused for every diffraction and
+        # radiation result at that frequency (requires keep_details=True so results keep .sources).
+        indices_by_omega = {}
+        for index, res in enumerate(results):
+            indices_by_omega.setdefault(res.omega, []).append(index)
+
+        green_function = cpt.BEMSolver().green_function
+        list_of_potentials = [None] * len(results)
+        for indices in indices_by_omega.values():
+            first = results[indices[0]]
+            S, _ = green_function.evaluate(point_coordinates, first.body.mesh_including_lid,
+                                           first.free_surface, first.water_depth,
+                                           first.encounter_wavenumber)
+            sources = np.column_stack([results[i].sources for i in indices])  # (panels, results at this omega)
+            potentials = S @ sources                                          # (points, results at this omega)
+            for column, i in enumerate(indices):
+                list_of_potentials[i] = potentials[:, column].reshape(N_theta, N_h)
+            del S  # keep only one frequency's matrix in memory (~280 MB at 143 x 143 points)
         return list_of_potentials
     
 
