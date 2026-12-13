@@ -25,7 +25,7 @@ def RM3_floatingbody(mesh_size_factor=0.3,
                      rho=_default_environment_settings["rho"],
                      g=_default_environment_settings["g"],
                      show_plot=False,
-                     spar_float_gap=0.5):
+                     spar_float_gap=0.0):
     # spar_float_gap: radial clearance between the spar and the float hole [m].
     # Must be > 0 so the spar and float walls do not coincide in the BEM mesh.
     # This is based on WecOptTool LUPA example https://github.com/sandialabs/WecOptTool/blob/main/examples/tutorial_3_LUPA.ipynb

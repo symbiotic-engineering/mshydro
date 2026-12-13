@@ -1203,7 +1203,7 @@ def compute_hydrodynamic_coefficients_only(WEC_type,
                                         N_h=N_h,
                                         matrix_product_method=matrix_product_method,
                                         use_saved_isolatedbodies=True,
-                                        save_isolatedbodies=False,
+                                        save_isolatedbodies=True,
                                         z_axisymmetry=False,
                                         n_jobs=1,
                                         n_threads=None)
