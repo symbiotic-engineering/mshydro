@@ -929,6 +929,51 @@ def compute_power_error(list_of_methods,list_of_p_bar_total,ground_truth_method)
             power_errors[method]=error
     return power_errors
 
+def build_hydrodynamic_solver(method, truncation_order, N_beta, N_theta, N_h):
+    """Solver for one method in params.InteractionSolver_settings ('BEM' gives a CapytaineSolver)."""
+    if method == "BEM":
+        # Use Capytaine
+        hydrodynamic_solver = msh.CapytaineSolver()
+    else:
+        # Use multiple scattering
+        MS_params = params.InteractionSolver_settings[method]
+
+        waveform=MS_params['waveform']
+        multiple_scattering_method=MS_params['multiple_scattering_method']
+        maximum_scattering_order=MS_params['maximum_scattering_order']
+        percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
+        cut_off_distance=MS_params['cut_off_distance']
+        percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
+        MBE_max_order=MS_params['MBE_max_order']
+        matrix_product_method=MS_params['matrix_product_method']
+        linear_solve_method=MS_params['linear_solve_method']
+        if "linear_solve_GMRES_settings" in MS_params:
+            linear_solve_GMRES_settings=MS_params["linear_solve_GMRES_settings"]
+        else:
+            linear_solve_GMRES_settings=msh.defaultvalues._default_matrix_settings["GMRES_settings"]
+
+        hydrodynamic_solver = msh.InteractionSolver(waveform=waveform,
+                                    multiple_scattering_method=multiple_scattering_method,
+                                    maximum_scattering_order=maximum_scattering_order,
+                                    percent_convergence_between_iterations=percent_convergence_between_iterations,
+                                    cut_off_distance=cut_off_distance,
+                                    percent_decay_before_cut_off=percent_decay_before_cut_off,
+                                    truncation_order=truncation_order,
+                                    MBE_max_order=MBE_max_order,
+                                    N_beta=N_beta,
+                                    N_theta=N_theta,
+                                    N_h=N_h,
+                                    matrix_product_method=matrix_product_method,
+                                    linear_solve_method=linear_solve_method,
+                                    linear_solve_GMRES_settings=linear_solve_GMRES_settings,
+                                    use_saved_isolatedbodies=True,
+                                    save_isolatedbodies=True,
+                                    z_axisymmetry=False,
+                                    n_jobs=1,
+                                    n_threads=None)
+    return hydrodynamic_solver
+
+
 def WEC_array_calculations(WEC_type,
                            sep_dis,
                            N_rows,
@@ -1008,46 +1053,7 @@ def WEC_array_calculations(WEC_type,
     for method in list_of_methods:
         print(method)
 
-        if method == "BEM":
-            # Use Capytaine
-            hydrodynamic_solver = msh.CapytaineSolver()
-        else:
-            # Use multiple scattering
-            MS_params = params.InteractionSolver_settings[method]
-
-            waveform=MS_params['waveform']
-            multiple_scattering_method=MS_params['multiple_scattering_method']
-            maximum_scattering_order=MS_params['maximum_scattering_order']
-            percent_convergence_between_iterations=MS_params['percent_convergence_between_iterations']
-            cut_off_distance=MS_params['cut_off_distance']
-            percent_decay_before_cut_off=MS_params['percent_decay_before_cut_off']
-            MBE_max_order=MS_params['MBE_max_order']
-            matrix_product_method=MS_params['matrix_product_method']
-            linear_solve_method=MS_params['linear_solve_method']
-            if "linear_solve_GMRES_settings" in MS_params:
-                linear_solve_GMRES_settings=MS_params["linear_solve_GMRES_settings"]
-            else:
-                linear_solve_GMRES_settings=msh.defaultvalues._default_matrix_settings["GMRES_settings"]
-
-            hydrodynamic_solver = msh.InteractionSolver(waveform=waveform,
-                                        multiple_scattering_method=multiple_scattering_method,
-                                        maximum_scattering_order=maximum_scattering_order,
-                                        percent_convergence_between_iterations=percent_convergence_between_iterations,
-                                        cut_off_distance=cut_off_distance,
-                                        percent_decay_before_cut_off=percent_decay_before_cut_off,
-                                        truncation_order=truncation_order,
-                                        MBE_max_order=MBE_max_order,
-                                        N_beta=N_beta,
-                                        N_theta=N_theta,
-                                        N_h=N_h,
-                                        matrix_product_method=matrix_product_method,
-                                        linear_solve_method=linear_solve_method,
-                                        linear_solve_GMRES_settings=linear_solve_GMRES_settings,
-                                        use_saved_isolatedbodies=True,
-                                        save_isolatedbodies=True,
-                                        z_axisymmetry=False,
-                                        n_jobs=1,
-                                        n_threads=None)
+        hydrodynamic_solver = build_hydrodynamic_solver(method, truncation_order, N_beta, N_theta, N_h)
         
         # Compute power production
         P_bar_mat, p_bar_total, hydrodynamic_coefficients, hydrodynamic_solver, results = compute_power(hydrodynamic_solver,
@@ -1369,3 +1375,204 @@ def IMS_inspection(WEC_type,
 
 
     return hydrodynamic_coefficients, globaldata, results
+
+
+# ---------------------------------------------------------------------------------------------
+# Raw data for the accuracy/runtime study: generate_data.py saves every runtime and every
+# method's hydrodynamic coefficients for each WEC farm; power and errors are computed afterwards
+# (accuracy_runtime_vs_num_WECs_and_sep_dis.ipynb), so they can be recomputed for any sea state
+# or controller without rerunning the hydrodynamics.
+# ---------------------------------------------------------------------------------------------
+
+# folder (inside pubs) where the raw-data h5 files are saved and loaded
+raw_data_folder = Path("data")
+
+
+def raw_data_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps):
+    return str(raw_data_folder / f"raw_data_for_{WEC_type}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}_num_warmup_{num_warmup_reps}.h5")
+
+
+def farm_key(N_WECs, sep_index):
+    return f"N_{int(N_WECs)}_sep_index_{int(sep_index)}"
+
+
+def farm_is_saved(file_name, key):
+    if not Path(file_name).is_file():
+        return False
+    with h5py.File(file_name, "r") as h5file:
+        return f"farms/{key}" in h5file
+
+
+def save_raw_data_settings(file_name, settings):
+    """Create the file (and its folder, if needed) and write the study settings once."""
+    Path(file_name).parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(file_name, "a") as h5file:
+        if "settings" in h5file:
+            del h5file["settings"]
+        group = h5file.create_group("settings")
+        for name, value in settings.items():
+            if isinstance(value, (list, tuple)) and len(value) and isinstance(value[0], str):
+                value = np.array(value, dtype=h5py.string_dtype())
+            elif isinstance(value, str):
+                value = np.array(value, dtype=h5py.string_dtype())
+            group.create_dataset(name, data=value)
+
+
+def save_farm_to_hdf5(file_name, key, farm_dict):
+    """Write one farm's data as /farms/<key>; written after every farm so a crash loses at most one farm."""
+    with h5py.File(file_name, "a") as h5file:
+        if f"farms/{key}" in h5file:
+            del h5file[f"farms/{key}"]
+        recursively_save_dict_to_group(h5file, f"/farms/{key}", farm_dict)
+
+
+def generate_farm_raw_data(WEC_type, sep_dis, N_rows, N_WECs, list_of_methods,
+                           num_reps, num_warmup_reps=1):
+    """Hydrodynamic coefficients and all runtimes of every method for one WEC farm.
+
+    Each method computes the hydrodynamic coefficients num_warmup_reps + num_reps times; every
+    runtime is kept (including the warm-up ones, which come first), so the statistic used for the
+    computation time can be chosen later. Also stores what the power calculation needs
+    (mass and stiffness matrices and the isolated added mass and damping of each WEC)."""
+    omegas = params.omegas
+    betas = params.betas
+    water_depth = params.h
+    rho = params.rho
+    g = params.g
+
+    WEC_floatingbody, mesh_size_factor, N_th, N_beta, M = params.get_convergence_params(WEC_type)
+    floatingbody = WEC_floatingbody(mesh_size_factor=mesh_size_factor, rho=rho, g=g)
+    floatingbody_list = [floatingbody.copy(name=f"floatingbody{i}") for i in range(N_WECs)]
+    X_vec, Y_vec = generate_grid(sep_dis, N_WECs, N_rows, floatingbody_list=floatingbody_list, show_plot=False)
+    if WEC_type == 'RM5':
+        gamma_vec = np.pi/2*np.ones_like(X_vec)
+    else:
+        gamma_vec = np.zeros_like(X_vec)
+
+    # mass and stiffness (as in compute_power)
+    stiffness_list, displaced_mass_list = msh.CapytaineSolver().compute_hydrostatics(floatingbody_list, rho=rho, g=g)
+    C_mat = scipy.linalg.block_diag(*[stiffness.values for stiffness in stiffness_list])
+    M_mat = scipy.linalg.block_diag(*displaced_mass_list)  # assuming heave only
+
+    farm = {"N_WECs": N_WECs, "sep_dis": sep_dis, "X": X_vec, "Y": Y_vec, "gamma": gamma_vec,
+            "omegas": np.asarray(omegas), "M_mat": M_mat, "C_mat": C_mat, "methods": {}}
+
+    A_iso, B_iso = None, None
+    for method in list_of_methods:
+        print(method)
+        hydrodynamic_solver = build_hydrodynamic_solver(method, M, N_beta, N_th, N_th)
+        for rep in range(num_warmup_reps + num_reps):
+            hydrodynamic_coefficients, globaldata, results = hydrodynamic_solver.compute_hydrodynamic_coefficients(
+                floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=water_depth, rho=rho, g=g)
+
+        method_dict = {
+            "added_mass": hydrodynamic_coefficients.added_mass.values,                # (omega, radiating_dof, influenced_dof)
+            "radiation_damping": hydrodynamic_coefficients.radiation_damping.values,  # (omega, radiating_dof, influenced_dof)
+            "excitation_force": hydrodynamic_coefficients.excitation_force.values,    # (omega, wave_direction, influenced_dof)
+            # every runtime recorded by the solver, one array per stage label (length num_warmup_reps + num_reps)
+            "runtimes": {label.replace("/", "|"): np.array(times) for label, times in hydrodynamic_solver.tracker.runtimes.items()},
+        }
+        if results is not None and len(results) and hasattr(results[0], "scattering_order"):
+            method_dict["scattering_order"] = np.array([result.scattering_order if result.scattering_order is not None else -1
+                                                        for result in results])
+        farm["methods"][method] = method_dict
+
+        if A_iso is None and globaldata is not None and getattr(globaldata, "A_global", None) is not None:
+            A_iso, B_iso = globaldata.A_global, globaldata.B_global
+
+    if A_iso is None:  # no method returned global data: use the default NMS solver for the isolated A and B
+        _, globaldata_temp, _ = msh.InteractionSolver().compute_hydrodynamic_coefficients(
+            floatingbody_list, X_vec, Y_vec, gamma_vec, omegas, betas, water_depth=water_depth, rho=rho, g=g)
+        A_iso, B_iso = globaldata_temp.A_global, globaldata_temp.B_global
+
+    # isolated added mass and damping of WEC i in its own (heave) DOF, the only entries the passive controller uses
+    farm["A_iso_diag"] = np.array([A_iso[i][i, 0, :] for i in range(N_WECs)])  # (N_WECs, N_omega)
+    farm["B_iso_diag"] = np.array([B_iso[i][i, 0, :] for i in range(N_WECs)])
+    return farm
+
+
+def load_raw_farm(h5file, key):
+    return recursively_load_dict_from_group(h5file, f"/farms/{key}")
+
+
+def compute_power_from_raw_farm(farm, method, sea_state_index, controller):
+    """Total average power (and per-WEC/per-frequency power) of one method for one saved farm."""
+    sea_state_parameters = params.sea_states[sea_state_index]
+    omegas, S_vec = generate_spectrum(spectrum_fun=Bretschneider_spectrum_fun,
+                                      spectrum_parameters=sea_state_parameters,
+                                      omega_0=params.omega_0, N_omega=params.N_omega, show_spectrum=False)
+    if not np.allclose(omegas, farm["omegas"]):
+        raise ValueError("The saved frequencies do not match the frequencies of the sea-state spectrum.")
+    a_vec = generate_wave_amplitudes(S_vec, omegas)
+    max_idx = np.array(a_vec).argmax()
+    psi_vec = generate_random_phase(params.N_omega, save=False, reuse=True)
+
+    # rebuild the isolated A and B in the form optimal_pto_impedance indexes: A_iso[i][i, 0, omega]
+    N_WECs = int(farm["N_WECs"])
+    A_iso = np.zeros((N_WECs, N_WECs, 1, len(omegas)))
+    B_iso = np.zeros((N_WECs, N_WECs, 1, len(omegas)))
+    for i in range(N_WECs):
+        A_iso[i, i, 0, :] = farm["A_iso_diag"][i]
+        B_iso[i, i, 0, :] = farm["B_iso_diag"][i]
+
+    data = farm["methods"][method]
+    return compute_all_average_mechanical_powers(omegas, a_vec, psi_vec, farm["M_mat"], farm["C_mat"],
+                                                 data["added_mass"], data["radiation_damping"], data["excitation_force"],
+                                                 A_iso, B_iso, omegas[max_idx], max_idx, controller=controller)
+
+
+def _hydrodynamic_coefficient_error_from_arrays(gt, approx):
+    """Same error measure as compute_hydrodynamic_coefficient_error (mean of the four NRMSEs, in %)."""
+    F_gt, F = gt["excitation_force"].flatten(), approx["excitation_force"].flatten()
+    errors = [compute_error(gt["added_mass"].flatten(), approx["added_mass"].flatten()),
+              compute_error(gt["radiation_damping"].flatten(), approx["radiation_damping"].flatten()),
+              compute_error(np.real(F_gt), np.real(F)),
+              compute_error(np.imag(F_gt), np.imag(F))]
+    return 100*np.mean(errors)
+
+
+def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_state_index, controller,
+                       runtime_statistic="median", runtime_label="compute hydrodynamic coefficients",
+                       drop_warmup=True):
+    """Turn a raw-data file into the dictionary the plotting cells use:
+    data[method][label] arrays of shape (num_sep_dis, num_WECs) for
+    "Computation Time [s]", "Percent Error [$\\%$]" and "Power Error [$\\%$]",
+    plus "all runtimes" (num_sep_dis, num_WECs, num_reps) and, for IMS, "scattering_order".
+
+    runtime_statistic: "median", "mean" or "min" of the timed repetitions."""
+    labels = ["Computation Time [s]", "Percent Error [$\\%$]", "Power Error [$\\%$]"]
+    statistic = {"median": np.median, "mean": np.mean, "min": np.min}[runtime_statistic]
+    with h5py.File(file_name, "r") as h5file:
+        settings = recursively_load_dict_from_group(h5file, "/settings")
+        sep_dis_list = settings["sep_dis_list"]
+        N_WECs_list = settings["N_WECs_list"]
+        num_reps = int(settings["num_reps"])
+        num_warmup = int(settings["num_warmup_reps"]) if drop_warmup else 0
+        num_sep, num_N = len(sep_dis_list), len(N_WECs_list)
+
+        data = {}
+        for method in list_of_methods:
+            data[method] = {label: np.zeros((num_sep, num_N)) for label in labels}  # zeros like the old files (ground truth error = 0)
+            data[method]["all runtimes"] = np.full((num_sep, num_N, num_reps + int(settings["num_warmup_reps"]) - num_warmup), np.nan)
+            if method == "IMS":
+                data[method]["scattering_order"] = np.zeros((num_sep, num_N))
+
+        for n, N_WECs in enumerate(N_WECs_list):
+            for s in range(num_sep):
+                key = farm_key(N_WECs, s)
+                if f"farms/{key}" not in h5file:
+                    continue  # farm not generated (yet): left as zeros
+                farm = load_raw_farm(h5file, key)
+                p_bar_total = {method: compute_power_from_raw_farm(farm, method, sea_state_index, controller)[1]
+                               for method in list_of_methods}
+                gt = farm["methods"][ground_truth_method]
+                for method in list_of_methods:
+                    runtimes = np.asarray(farm["methods"][method]["runtimes"][runtime_label])[num_warmup:]
+                    data[method]["all runtimes"][s, n, :] = runtimes
+                    data[method][labels[0]][s, n] = statistic(runtimes)
+                    if method != ground_truth_method:
+                        data[method][labels[1]][s, n] = _hydrodynamic_coefficient_error_from_arrays(gt, farm["methods"][method])
+                        data[method][labels[2]][s, n] = 100*np.abs(p_bar_total[ground_truth_method] - p_bar_total[method])/p_bar_total[ground_truth_method]
+                    if method == "IMS" and "scattering_order" in farm["methods"][method]:
+                        data[method]["scattering_order"][s, n] = np.max(farm["methods"][method]["scattering_order"])
+    return data, settings
