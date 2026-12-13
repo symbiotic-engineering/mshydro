@@ -258,3 +258,64 @@ def test_assemble_global_D_matrix_zeroes_noise_level_entries():
 
     data.assemble_global_D_matrix(relative_tolerance=None)
     np.testing.assert_array_equal(data.D_global[0, 0], D)
+
+
+# Two RM5 flaps in an off-axis layout with different orientations, in oblique waves: the multiple
+# scattering result (NMS) must match a full BEM solution of the pair. This exercises Graf's addition
+# theorem in T for a direction that is not along an axis, and orient_isolatedbody for a non-axisymmetric
+# body, together. With the old sign of T, or with the rotation applied the wrong way, the errors below
+# grow to 0.5-34 % (checked when this test was written); with the correct code they are <= 0.2 %.
+RM5_PAIR_TOLERANCE = 5e-3  # max |NMS - BEM| / max |BEM| for each coefficient
+
+
+@pytest.mark.parametrize("X_2, Y_2, rotation_2, beta", [
+    (100.0, 100.0, np.pi / 45, 0.0),        # diagonal neighbour, slightly rotated, head-on waves
+    (60.0, 30.0, np.pi / 9, np.pi / 8),     # close, partly behind, rotated 20 deg, oblique waves
+], ids=["far_diagonal_4deg", "close_oblique_20deg"])
+def test_rm5_pair_nms_matches_bem(X_2, Y_2, rotation_2, beta):
+    import src.mshydro as msh
+    sys.path.insert(0, os.path.join(os.path.dirname(TEST_DIR), "pubs"))
+    from WEC_floatingbody_objects import RM5_floatingbody
+
+    cpt.FloatingBody.show = lambda self, *args, **kwargs: None  # the RM5 constructor may try to plot
+    base = RM5_floatingbody(mesh_size_factor=0.6)  # coarse mesh: ~860 panels, roll only
+    # at this mesh size the automatic lid is empty (3 m thick flap), so add a finer one
+    base.lid_mesh = base.mesh.generate_lid(z=-1e-2, faces_max_radius=0.6)
+
+    X = np.array([0.0, X_2])
+    Y = np.array([0.0, Y_2])
+    gamma = np.array([np.pi / 2, np.pi / 2 + rotation_2])  # pi/2 is the orientation used in the case studies
+    omegas = np.array([0.6, 1.0])
+    betas = np.array([beta])
+
+    def solve(solver):
+        bodies = [base.copy(name=f"floatingbody{i}") for i in range(2)]
+        coefficients, _, _ = solver.compute_hydrodynamic_coefficients(bodies, X, Y, gamma, omegas, betas,
+                                                                      water_depth=100.0, rho=1025.0, g=9.81)
+        return coefficients
+
+    bem = solve(msh.CapytaineSolver())
+    nms = solve(msh.InteractionSolver(truncation_order=6, N_beta=16, N_theta=60, N_h=60,
+                                      use_saved_isolatedbodies=False, save_isolatedbodies=False))
+
+    names = ["added_mass", "radiation_damping", "excitation_force"]
+    errors = {}
+    for name in names:
+        # DOF names differ between the two solvers but are in the same order, so compare positionally
+        test, ref = nms[name].values, bem[name].transpose(*nms[name].dims).values
+        errors[name] = np.abs(test - ref).max() / np.abs(ref).max()
+
+    fig, ax = plt.subplots(figsize=(6, 4))
+    ax.bar(names, [errors[name] for name in names], color="tab:blue")
+    ax.axhline(RM5_PAIR_TOLERANCE, color="tab:red", linestyle="--", label="tolerance")
+    ax.set_yscale("log")
+    ax.set_ylabel("max |NMS - BEM| / max |BEM|")
+    ax.set_title(f"Two RM5: WEC 2 at ({X_2:.0f}, {Y_2:.0f}) m rotated {np.degrees(rotation_2):.0f} deg, "
+                 f"beta = {np.degrees(beta):.1f} deg", fontsize=9)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(TEST_DIR, f"rm5_pair_nms_vs_bem_{X_2:.0f}_{Y_2:.0f}.png"), dpi=150)
+    plt.close(fig)
+
+    for name in names:
+        assert errors[name] < RM5_PAIR_TOLERANCE, f"{name}: NMS vs BEM error {errors[name]:.2e}"
