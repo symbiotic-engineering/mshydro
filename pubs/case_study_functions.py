@@ -861,7 +861,9 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
         if ground_truth_method!=method:
             # Calculate starting offset for each method's series
             offset = (m - num_methods / 2) * bar_width + bar_width / 2
-            max_val = np.max(np.append(np.array(list(hydrodynamic_coefficient_errors[method].values())),max_val))
+            errors = np.array(list(hydrodynamic_coefficient_errors[method].values()))
+            errors[~np.isfinite(errors)] = 1e10
+            max_val = np.max(np.append(errors,max_val))
             rects = ax.bar(
                 x + offset, 
                 hydrodynamic_coefficient_errors[method].values(), 
@@ -883,7 +885,7 @@ def plot_hydrodynamic_coefficients_error(list_of_methods,
     ax.set_xticks(x)
     ax.set_xticklabels(value_labels, fontsize=24)
     ax.tick_params(axis='y', labelsize=18)
-    ax.set_ylim(0, max_val*1.15)
+    # ax.set_ylim(0, max_val*1.15)
 
     handles, labels = [], []
     axis = ax
