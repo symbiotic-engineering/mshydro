@@ -45,4 +45,8 @@ _default_matrix_settings={"linear_solve_method":"LU",
                           "D_times_T_block_size":None,
                           "absolute_tolerance_for_zeroing":1e-10,
                           "relative_tolerance_for_zeroing":1e-2,
+                          # entries of each body's diffraction transfer matrix smaller than this fraction of
+                          # its largest entry (per frequency) are set to zero; at low frequency the high-order
+                          # entries are fitting noise that the Hankel functions in T amplify enormously
+                          "D_relative_tolerance_for_zeroing":1e-8,
                           }

@@ -244,12 +244,24 @@ class GlobalData:
         self.E_global = E_global # independnet of frequency, so only has 2 dims
 
 
-    def assemble_global_D_matrix(self):
+    def assemble_global_D_matrix(self,
+                                 relative_tolerance=_default_matrix_settings["D_relative_tolerance_for_zeroing"]):
         # Stack all matrices into shape (N_bodies, K, K, N_omega) and add singleton axis 1 -> (N_bodies, 1, K, K, N_omega)
-        self.D_global = np.stack(
-            [body.diffraction_transfer_matrix for body in self.isolatedbody_list], 
+        D_global = np.stack(
+            [body.diffraction_transfer_matrix for body in self.isolatedbody_list],
             axis=0
         )[:, np.newaxis, :, :, :]
+
+        # Zero entries below relative_tolerance * (largest entry of that body's D at that frequency).
+        # At low frequency the high-order entries of D are fitting noise (physically they decay like
+        # (k r_0)^(2|m|)), and the Hankel functions in T (orders up to 2M at small k L) amplify them
+        # by many orders of magnitude, which makes I - D T unstable (e.g. GMRES fails to converge).
+        if relative_tolerance is not None and relative_tolerance > 0:
+            # (np.stack made a copy, so the isolated bodies' own cached matrices are not modified)
+            D_max = np.abs(D_global).max(axis=(2, 3), keepdims=True)
+            D_global[np.abs(D_global) < relative_tolerance * D_max] = 0
+
+        self.D_global = D_global
 
     
     # Effective diffraction transfer matrix for plane wave form

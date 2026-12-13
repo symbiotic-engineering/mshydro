@@ -234,3 +234,27 @@ def test_compute_isolated_properties_respects_save_flag(save, tmp_path, monkeypa
                                        water_depth=WATER_DEPTH)
     cache_files = list((tmp_path / "CACHED_IsolatedBody_Objects").glob("*.joblib"))
     assert len(cache_files) == (1 if save else 0)
+
+
+def test_assemble_global_D_matrix_zeroes_noise_level_entries():
+    """Entries of D below 1e-8 x its largest entry (per body and frequency) are zeroed in D_global,
+    and the isolated bodies' own matrices are left untouched."""
+    from src.mshydro.globaldata import GlobalData
+
+    K, n_omega = 5, 2
+    D = np.zeros((K, K, n_omega), dtype=complex)
+    D[:, :, 0] = np.diag([1e-20, 1e-12, 2e-3, 1e-9, 1e-14])  # low frequency: tiny d_0 and noise above it
+    D[:, :, 1] = np.diag([0.1, 0.3, 0.5, 0.3, 0.1])
+
+    class _Body:
+        diffraction_transfer_matrix = D
+
+    data = GlobalData(isolatedbody_list=[_Body(), _Body()])
+    data.assemble_global_D_matrix()
+    assert data.D_global.shape == (2, 1, K, K, n_omega)
+    np.testing.assert_array_equal(np.diag(data.D_global[0, 0, :, :, 0]), [0, 0, 2e-3, 1e-9, 0])  # threshold 2e-11
+    np.testing.assert_array_equal(data.D_global[1, 0, :, :, 1], D[:, :, 1])
+    assert D[0, 0, 0] == 1e-20  # original not modified
+
+    data.assemble_global_D_matrix(relative_tolerance=None)
+    np.testing.assert_array_equal(data.D_global[0, 0], D)
