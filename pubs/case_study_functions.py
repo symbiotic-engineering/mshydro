@@ -1621,3 +1621,29 @@ def load_summary(summary_file, list_of_methods, runtime_statistic="median"):
     if num_missing:
         print(f"Warning: {num_missing} WEC farms are missing from {summary_file} (shown as zeros)")
     return data
+
+
+# ---------------------------------------------------------------------------------------------
+# Runtimes of generating the isolated body properties (generate_isolated_body_properties.py)
+# ---------------------------------------------------------------------------------------------
+
+isolated_body_runtime_label = "compute isolated body properties"  # the whole calculation; other labels are its stages
+
+
+def isolated_body_runtimes_file_name(WEC_type, num_reps, num_warmup_reps):
+    return str(raw_data_folder / f"isolated_body_runtimes_for_{WEC_type}_num_reps_{num_reps}_num_warmup_{num_warmup_reps}.h5")
+
+
+def save_isolated_body_runtimes(file_name, runtimes, num_warmup_reps):
+    """Save every runtime of every stage label (one array each, warm-up repetitions first)."""
+    Path(file_name).parent.mkdir(parents=True, exist_ok=True)
+    save_dict_to_hdf5({"num_warmup_reps": num_warmup_reps,
+                       "runtimes": {label.replace("/", "|"): np.array(times) for label, times in runtimes.items()}},
+                      file_name)
+
+
+def load_isolated_body_runtimes(file_name):
+    """Runtimes of the timed repetitions (warm-up dropped) as {stage label: array}."""
+    saved = load_hdf5_to_dict(file_name)
+    num_warmup = int(saved["num_warmup_reps"])
+    return {label: times[num_warmup:] for label, times in saved["runtimes"].items()}
