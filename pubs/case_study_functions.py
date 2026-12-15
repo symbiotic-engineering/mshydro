@@ -1388,8 +1388,10 @@ def IMS_inspection(WEC_type,
 raw_data_folder = Path("data")
 
 
-def raw_data_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps):
-    return str(raw_data_folder / f"raw_data_for_{WEC_type}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}_num_warmup_{num_warmup_reps}.h5")
+def raw_data_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps, study=None):
+    """study: optional name of a separate study (e.g. "NMS_vs_BEM"), so its files do not mix with the main one."""
+    name = WEC_type if study is None else f"{study}_{WEC_type}"
+    return str(raw_data_folder / f"raw_data_for_{name}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}_num_warmup_{num_warmup_reps}.h5")
 
 
 def farm_key(N_WECs, sep_index):
@@ -1588,8 +1590,9 @@ def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_stat
 # Summary of a raw-data file: small enough for git (the raw files are not), and all the plots need.
 # ---------------------------------------------------------------------------------------------
 
-def summary_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps, sea_state_index, controller):
-    return str(raw_data_folder / (f"summary_for_{WEC_type}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}"
+def summary_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps, sea_state_index, controller, study=None):
+    name = WEC_type if study is None else f"{study}_{WEC_type}"
+    return str(raw_data_folder / (f"summary_for_{name}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}"
                                   f"_num_warmup_{num_warmup_reps}_sea_state_{sea_state_index}_{controller.replace(' ', '_')}.h5"))
 
 
@@ -1621,6 +1624,20 @@ def load_summary(summary_file, list_of_methods, runtime_statistic="median"):
     if num_missing:
         print(f"Warning: {num_missing} WEC farms are missing from {summary_file} (shown as zeros)")
     return data
+
+
+def load_or_build_summary(raw_file, summary_file, list_of_methods, ground_truth_method,
+                          sea_state_index, controller, runtime_statistic="median"):
+    """Load a summary, first (re)building it from the raw data if it is missing or older than the raw data.
+    Returns None if neither file exists."""
+    raw_path, summary_path = Path(raw_file), Path(summary_file)
+    if raw_path.is_file() and (not summary_path.is_file() or raw_path.stat().st_mtime > summary_path.stat().st_mtime):
+        print(f"Computing power and errors from {raw_file}")
+        save_summary(raw_file, summary_file, list_of_methods, ground_truth_method, sea_state_index, controller)
+    if not summary_path.is_file():
+        return None
+    print(f"Loaded {summary_file}")
+    return load_summary(summary_file, list_of_methods, runtime_statistic=runtime_statistic)
 
 
 # ---------------------------------------------------------------------------------------------
