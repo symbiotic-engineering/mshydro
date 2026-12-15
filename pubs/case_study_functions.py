@@ -1538,6 +1538,8 @@ def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_stat
     data[method][label] arrays of shape (num_sep_dis, num_WECs) for
     "Computation Time [s]", "Percent Error [$\\%$]" and "Power Error [$\\%$]",
     plus "all runtimes" (num_sep_dis, num_WECs, num_reps) and, for IMS, "scattering_order".
+    "isolated body runtimes" (same shape) is the part of each runtime spent identifying, loading and
+    saving the isolated bodies; it is included in "all runtimes" and is about the same for every method.
 
     runtime_statistic: "median", "mean" or "min" of the timed repetitions."""
     labels = ["Computation Time [s]", "Percent Error [$\\%$]", "Power Error [$\\%$]"]
@@ -1554,6 +1556,7 @@ def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_stat
         for method in list_of_methods:
             data[method] = {label: np.zeros((num_sep, num_N)) for label in labels}  # zeros like the old files (ground truth error = 0)
             data[method]["all runtimes"] = np.full((num_sep, num_N, num_reps + int(settings["num_warmup_reps"]) - num_warmup), np.nan)
+            data[method]["isolated body runtimes"] = np.full_like(data[method]["all runtimes"], np.nan)
             if method == "IMS":
                 data[method]["scattering_order"] = np.zeros((num_sep, num_N))
 
@@ -1569,6 +1572,9 @@ def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_stat
                 for method in list_of_methods:
                     runtimes = np.asarray(farm["methods"][method]["runtimes"][runtime_label])[num_warmup:]
                     data[method]["all runtimes"][s, n, :] = runtimes
+                    isolated_runtimes = farm["methods"][method]["runtimes"].get("solve all isolated body problems")
+                    if isolated_runtimes is not None:  # not recorded for BEM
+                        data[method]["isolated body runtimes"][s, n, :] = isolated_runtimes[num_warmup:]
                     data[method][labels[0]][s, n] = statistic(runtimes)
                     if method != ground_truth_method:
                         data[method][labels[1]][s, n] = _hydrodynamic_coefficient_error_from_arrays(gt, farm["methods"][method])
@@ -1576,3 +1582,42 @@ def summarize_raw_data(file_name, list_of_methods, ground_truth_method, sea_stat
                     if method == "IMS" and "scattering_order" in farm["methods"][method]:
                         data[method]["scattering_order"][s, n] = np.max(farm["methods"][method]["scattering_order"])
     return data, settings
+
+
+# ---------------------------------------------------------------------------------------------
+# Summary of a raw-data file: small enough for git (the raw files are not), and all the plots need.
+# ---------------------------------------------------------------------------------------------
+
+def summary_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps, sea_state_index, controller):
+    return str(raw_data_folder / (f"summary_for_{WEC_type}_N_max_{N_max}_num_sep_dis_{num_sep_dis}_num_reps_{num_reps}"
+                                  f"_num_warmup_{num_warmup_reps}_sea_state_{sea_state_index}_{controller.replace(' ', '_')}.h5"))
+
+
+def save_summary(raw_file, summary_file, list_of_methods, ground_truth_method, sea_state_index, controller):
+    """Compute the errors from a raw-data file and save them with every total runtime (warm-up included)."""
+    data, settings = summarize_raw_data(raw_file, list_of_methods, ground_truth_method,
+                                        sea_state_index, controller, drop_warmup=False)
+    for method in list_of_methods:
+        del data[method]["Computation Time [s]"]  # recomputed by load_summary with the chosen statistic
+    save_dict_to_hdf5({"data": data,
+                       "settings": {name: settings[name] for name in
+                                    ["num_reps", "num_warmup_reps", "sep_dis_list", "N_WECs_list", "omegas"]}},
+                      summary_file)
+
+
+def load_summary(summary_file, list_of_methods, runtime_statistic="median"):
+    """Same dictionary as summarize_raw_data (warm-up runtimes dropped), read from a summary file."""
+    statistic = {"median": np.median, "mean": np.mean, "min": np.min}[runtime_statistic]
+    summary = load_hdf5_to_dict(summary_file)
+    num_warmup = int(summary["settings"]["num_warmup_reps"])
+    data = {}
+    for method in list_of_methods:
+        data[method] = summary["data"][method]
+        runtimes = data[method]["all runtimes"][:, :, num_warmup:]
+        data[method]["all runtimes"] = runtimes
+        data[method]["isolated body runtimes"] = data[method]["isolated body runtimes"][:, :, num_warmup:]
+        data[method]["Computation Time [s]"] = np.nan_to_num(statistic(runtimes, axis=2), nan=0.0)  # zeros for missing farms
+    num_missing = int(np.isnan(data[list_of_methods[0]]["all runtimes"][:, :, 0]).sum())
+    if num_missing:
+        print(f"Warning: {num_missing} WEC farms are missing from {summary_file} (shown as zeros)")
+    return data

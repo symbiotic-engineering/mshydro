@@ -203,3 +203,6 @@ html/
 
 # mat data files
 *.mat
+
+# raw simulation data (too large for GitHub; the summary_for_*.h5 files are committed instead)
+pubs/data/raw_data_for_*.h5

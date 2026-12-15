@@ -105,4 +105,10 @@ for n, N_WECs in enumerate(N_WECs_list):
                                              num_warmup_reps=num_warmup_reps)
         functs.save_farm_to_hdf5(file_name, key, farm)  # saved after every farm
 
+# Small summary (errors and every total runtime) for the plotting notebook. Commit this file to git;
+# the raw-data file is too large for GitHub and is ignored.
+summary_file = functs.summary_file_name(WEC_type, N_max, num_sep_dis, num_reps, num_warmup_reps, sea_state_index, controller)
+functs.save_summary(file_name, summary_file, list_of_methods, ground_truth_method, sea_state_index, controller)
+print(f"Saved summary to {summary_file}")
+
 print("Done")
