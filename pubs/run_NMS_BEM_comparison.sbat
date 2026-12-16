@@ -1,0 +1,16 @@
+#!/bin/bash
+#SBATCH --job-name=run_NMS_BEM_comparison
+#SBATCH --mail-type=BEGIN,END,FAIL
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=36
+#SBATCH --mem=180GB
+#SBATCH --time=01-00:00
+#SBATCH --account=mhaji0
+#SBATCH --partition=standard
+
+eval "$(micromamba shell hook --shell bash)"
+micromamba activate mshydro
+
+cd pubs || exit 1
+python -u NMS_vs_BEM.py

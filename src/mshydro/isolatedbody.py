@@ -451,9 +451,9 @@ class IsolatedBodySolver:
                                                 g=g,
                                                 tracker=tracker)
 
-            if self.save_isolatedbodies: # only write to the cache when asked to
-                with tracker.monitor("isolated: save cache"):
-                    generated_isolatedbody.save_by_signature(folder_path, sig)
+                if self.save_isolatedbodies: # only write newly computed bodies (a loaded one is already in the cache)
+                    with tracker.monitor("isolated: save cache"):
+                        generated_isolatedbody.save_by_signature(folder_path, sig)
 
             generated_isolatedbody.generate_name()
             unique_isolatedbody_list.append(generated_isolatedbody)
