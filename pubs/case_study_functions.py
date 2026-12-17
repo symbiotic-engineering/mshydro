@@ -389,7 +389,9 @@ def plot_hydrodynamic_coefficients(list_of_methods,
                                    list_of_data,
                                    save_figs=False,
                                    save_figs_label=None,
-                                   start_ind=0):
+                                   start_ind=0,
+                                   save_format='pdf',
+                                   save_dpi=300):
 
     dof_list = list(list_of_data[0].influenced_dof.values)
     omegas = list_of_data[0].omega.values
@@ -434,10 +436,10 @@ def plot_hydrodynamic_coefficients(list_of_methods,
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-                ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
                 ax[i_inf,i_rad].set_ylabel(A_string + units_string, fontsize=lab_size)
                 if i_inf==Q-1:
                     ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+    ax[0,0].set_xlim([np.min(omegas), np.max(omegas)]) # shared by all subplots (slow if set for each one)
     plt.tight_layout()
     handles, labels = [], []
     for axis in ax.flatten():
@@ -477,10 +479,10 @@ def plot_hydrodynamic_coefficients(list_of_methods,
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-                ax[i_inf,i_rad].set_xlim([np.min(omegas), np.max(omegas)])
                 ax[i_inf,i_rad].set_ylabel(B_string + units_string, fontsize=lab_size)
                 if i_inf==Q-1:
                     ax[i_inf,i_rad].set_xlabel('Frequency [rad/s]', fontsize=lab_size)
+    ax[0,0].set_xlim([np.min(omegas), np.max(omegas)]) # shared by all subplots (slow if set for each one)
     plt.tight_layout()
     handles, labels = [], []
     for axis in ax.flatten():
@@ -535,8 +537,6 @@ def plot_hydrodynamic_coefficients(list_of_methods,
                                 markersize=m_size_vec[k],
                                 zorder= k)
 
-                ax_re[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
-                ax_im[i_inf,i_beta].set_xlim([np.min(omegas), np.max(omegas)])
                 ax_re[i_inf,i_beta].set_ylabel(F_Re_string + units_string, fontsize=lab_size)
                 ax_im[i_inf,i_beta].set_ylabel(F_Im_string + units_string, fontsize=lab_size)
                 if i_inf==Q-1:
@@ -545,6 +545,8 @@ def plot_hydrodynamic_coefficients(list_of_methods,
                 if i_inf==0:
                     ax_re[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
                     ax_im[i_inf,i_beta].set_title(f'$\\beta$={np.round(beta,2)} [rad]', fontsize=lab_size)
+    ax_re[0,0].set_xlim([np.min(omegas), np.max(omegas)]) # shared by all subplots
+    ax_im[0,0].set_xlim([np.min(omegas), np.max(omegas)])
     # plt.tight_layout()
     handles, labels = [], []
     for axis in ax.flatten():
@@ -579,10 +581,10 @@ def plot_hydrodynamic_coefficients(list_of_methods,
         if 'BEM' in list_of_methods:
             save_figs_label = save_figs_label+'_BEM_validation'
 
-        fig_re.savefig(save_folder / f"Real_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_im.savefig(save_folder / f"Imag_Excitation_Force_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_added_mass.savefig(save_folder / f"Added_Mass_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
-        fig_damping.savefig(save_folder / f"Radiation_Damping_{save_figs_label}.pdf", format='pdf', dpi=300, bbox_inches='tight')
+        fig_re.savefig(save_folder / f"Real_Excitation_Force_{save_figs_label}.{save_format}", format=save_format, dpi=save_dpi, bbox_inches='tight')
+        fig_im.savefig(save_folder / f"Imag_Excitation_Force_{save_figs_label}.{save_format}", format=save_format, dpi=save_dpi, bbox_inches='tight')
+        fig_added_mass.savefig(save_folder / f"Added_Mass_{save_figs_label}.{save_format}", format=save_format, dpi=save_dpi, bbox_inches='tight')
+        fig_damping.savefig(save_folder / f"Radiation_Damping_{save_figs_label}.{save_format}", format=save_format, dpi=save_dpi, bbox_inches='tight')
 
 
 

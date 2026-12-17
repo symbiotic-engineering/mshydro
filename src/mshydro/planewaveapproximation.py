@@ -13,13 +13,12 @@ class PlaneWaveApproximation:
 
     @staticmethod
     def get_L_ij_and_alpha_ij(X, Y, N):
-        L_ij_mat = np.zeros((N,N))
-        alpha_ij_mat = np.zeros((N,N))
-        for i in range(N):
-            for j in range(N):
-                if i != j:
-                    L_ij_mat[i,j] = np.sqrt((X[i] - X[j])**2 + (Y[i] - Y[j])**2)
-                    alpha_ij_mat[i,j] = np.arctan2(Y[i] - Y[j], X[i] - X[j])
+        X = np.asarray(X)
+        Y = np.asarray(Y)
+        dX = X[:, None] - X[None, :]
+        dY = Y[:, None] - Y[None, :]
+        L_ij_mat = np.hypot(dX, dY)
+        alpha_ij_mat = np.arctan2(dY, dX)
 
         return L_ij_mat, alpha_ij_mat
 
@@ -57,47 +56,25 @@ class PlaneWaveApproximation:
         return h_ki_vec
     
     @staticmethod
-    def d_ki(k_0, M, L_ki, alpha_ki, D_i):
-        d_ki_vec = PlaneWaveApproximation.h_ki(k_0, M, L_ki, alpha_ki) @ D_i
-        return d_ki_vec
+    def get_d_global(k_0_vec, M, L_mat, alpha_mat, interaction_mask, D_global):
+        """Row vectors d_ki = h_ki @ D_i for every receiver body k, source body i and frequency.
 
-    @staticmethod
-    def R_k_times_D_k_P(k, k_0_vec, M, X, Y, D_global, r_0_list,
-                                 cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
-                                 percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+        L_mat, alpha_mat: (N, N) distance and angle from source i to receiver k. interaction_mask:
+        (N, N, N_omega), False where the interaction is ignored (d_ki is zero there). D_global:
+        (N, 2M+1, 2M+1, N_omega). Returns an array of shape (N, N, 2M+1, N_omega)."""
+        k_0_vec = np.asarray(k_0_vec)
+        N = L_mat.shape[0]
+        k_idx, i_idx, w_idx = np.nonzero(interaction_mask)
 
-        # Get cut-off information
-        cutoff = cut_off_distance
-        percent_decay = percent_decay_before_cut_off
+        # Hankel functions for orders 0..M only: H_{-m} = (-1)^m H_m
+        orders = np.arange(0, M+1)
+        H_pos = BesselFunctions.H1e(orders[:, None], (k_0_vec[w_idx] * L_mat[k_idx, i_idx])[None, :])
+        H_neg = H_pos[1:] * ((-1.0)**orders[1:])[:, None]
+        H = np.concatenate((H_neg[::-1], H_pos), axis=0) # orders -M..M
 
-        N = len(X)
-        N_omega = len(k_0_vec)
-        R_k_times_D_k_P_mat = np.zeros(((N-1),N*(2*M+1),N_omega), dtype=np.complex128)
+        m_vals = np.arange(-M, M+1)
+        h = np.zeros((len(k_0_vec), N, N, 2*M+1), dtype=np.complex128) # (omega, source i, receiver k, m)
+        h[w_idx, i_idx, k_idx] = (H * np.exp(1j * m_vals[:, None] * alpha_mat[k_idx, i_idx][None, :])).T
 
-        for ii in range(len(k_0_vec)):
-            i_ex_k = 0 # index that goes from 0 to N-1 and skips i=k case
-            L_ij_mat, alpha_ij_mat = PlaneWaveApproximation.get_L_ij_and_alpha_ij(X, Y, N)
-            L_ki_mat = L_ij_mat
-            alpha_ki_mat = alpha_ij_mat
-            for i in range(N):
-                if i!=k:
-                    D_i = D_global[i, 0, :, :, ii]
-
-                    # Compute or get specified cutoff distance
-                    if percent_decay is not None:
-                        cut_off_distance = 2/(np.pi*k_0_vec[ii] * (percent_decay * BesselFunctions.H2eEnvelope(r_0_list[i]*k_0_vec[ii])/100)**2)
-                    elif cutoff is not None:
-                        cut_off_distance = cutoff
-                    else:
-                        cut_off_distance = None
-
-                    # Compute block matrix
-                    if cut_off_distance is None or L_ki_mat[k,i]<cut_off_distance: # account for interaction
-                        d_ki_vec = PlaneWaveApproximation.d_ki(k_0_vec[ii], M, L_ki_mat[k,i], alpha_ki_mat[k,i], D_i.squeeze()) 
-                    else: # ignore interaction
-                        d_ki_vec = np.zeros(2*M+1) 
-
-                    R_k_times_D_k_P_mat[i_ex_k:(i_ex_k+1),i*(2*M+1):(i+1)*(2*M+1),ii] = d_ki_vec
-                    i_ex_k += 1
-
-        return R_k_times_D_k_P_mat
+        d = h @ D_global.transpose(3, 0, 1, 2) # (omega, i, k, 2M+1)
+        return d.transpose(2, 1, 3, 0)

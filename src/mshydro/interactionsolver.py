@@ -154,7 +154,7 @@ class InteractionSolver:
         for s in range(max_s):
             if s==0:
                 a_D_eff_all_orders[:,0] = D_eff_mat @ a_A_eff 
-                a_D_eff = a_D_eff_all_orders[:,0] # Note, a_D_eff is cumulative 
+                a_D_eff = a_D_eff_all_orders[:,0].copy() # Note, a_D_eff is cumulative (a view would keep all orders in memory)
             else:  
                 a_D_eff_all_orders[:,s] = D_times_T_mat @ a_D_eff_all_orders[:,s-1] 
                 a_D_eff += a_D_eff_all_orders[:,s]
@@ -437,7 +437,8 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dof_list, dofs):
+                                omegas, betas, dof_list, dofs,
+                                coupled_bodies=None):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
@@ -466,13 +467,14 @@ class InteractionSolver:
             else:
                 # Sum all delta hydro coefficients for all possible groups of MBE_order bodies
                 # ("total" in the sense that the delta psi for all combinations of MBE_order
-                # bodies are accounted for)
+                # bodies are accounted for; it is zero for groups left uncoupled by the cut-off)
                 delta_A_total, delta_B_total, delta_f_ex_total = self.compute_total_delta_psi(
                                 MBE_order,
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dof_list, dofs)
+                                omegas, betas, dof_list, dofs,
+                                coupled_bodies=coupled_bodies)
                 added_mass_array+=delta_A_total
                 radiation_damping_array+=delta_B_total
                 excitation_force_array+=delta_f_ex_total
@@ -559,7 +561,8 @@ class InteractionSolver:
                                 excitation_force_dict,
                                 added_mass_dict,
                                 radiation_damping_dict,
-                                omegas, betas, dof_list, dofs):
+                                omegas, betas, dof_list, dofs,
+                                coupled_bodies=None):
         
         N_dof=len(dofs)
         N_omega=len(omegas)
@@ -570,7 +573,7 @@ class InteractionSolver:
         delta_B_total = np.zeros((N_omega, N_dof, N_dof))
         delta_f_ex_total = np.zeros((N_omega, N_beta, N_dof),dtype=np.complex128)
 
-        list_of_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, num_bodies) 
+        list_of_indices = ManyBodyExpansion().generate_list_of_connected_indices(MBE_order, num_bodies, coupled_bodies)
 
         # go through all groups of MBE_order bodies and add the coefficients
         for indices in list_of_indices:        
@@ -593,7 +596,8 @@ class InteractionSolver:
                        excitation_force_dict,
                        added_mass_dict,
                        radiation_damping_dict,
-                       omegas, betas, dof_list, dofs):
+                       omegas, betas, dof_list, dofs,
+                       coupled_bodies=None):
         
         if self.MBE_max_order is None:        
             return self._assemble_array(excitation_force_dict,
@@ -604,7 +608,8 @@ class InteractionSolver:
             return self.assemble_array_for_MBE(excitation_force_dict,
                                                 added_mass_dict,
                                                 radiation_damping_dict,
-                                                omegas, betas, dof_list, dofs)
+                                                omegas, betas, dof_list, dofs,
+                                                coupled_bodies=coupled_bodies)
         
 
     
@@ -661,8 +666,9 @@ class InteractionSolver:
                                            betas,
                                            water_depth=_default_environment_settings["water_depth"],
                                            rho=_default_environment_settings["rho"],
-                                           g=_default_environment_settings["g"]):
-        
+                                           g=_default_environment_settings["g"],
+                                           coupled_bodies=None):
+        # coupled_bodies: GlobalData.coupled_bodies, must match the one used to generate the problems
         
         num_bodies = len(dof_list)
         h=water_depth
@@ -678,7 +684,8 @@ class InteractionSolver:
         excitation_force_array, added_mass_array, radiation_damping_array = self.assemble_array(excitation_force_dict,
                                                                                                 added_mass_dict,
                                                                                                 radiation_damping_dict,
-                                                                                                omegas, betas, dof_list, dofs)   
+                                                                                                omegas, betas, dof_list, dofs,
+                                                                                                coupled_bodies=coupled_bodies)
         hydrodynamic_coefficients = self.assemble_Xarray(excitation_force_array,
                         added_mass_array,
                         radiation_damping_array,
@@ -786,7 +793,8 @@ class InteractionSolver:
                                                                                     betas=betas,
                                                                                     water_depth=water_depth,
                                                                                     rho=rho,
-                                                                                    g=g)      
+                                                                                    g=g,
+                                                                                    coupled_bodies=globaldata.coupled_bodies)
 
         return hydrodynamic_coefficients, globaldata, results   
 

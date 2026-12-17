@@ -42,6 +42,7 @@ class GlobalData:
                  D_P_global_mask=None,
                  T_global=None,
                  T_global_mask=None,
+                 coupled_bodies=None,
                  E_global=None,
                  E_global_mask=None,
                  a_A_I_global=None,
@@ -69,6 +70,7 @@ class GlobalData:
         self.D_P_global_mask = D_P_global_mask
         self.T_global = T_global
         self.T_global_mask = T_global_mask
+        self.coupled_bodies = coupled_bodies # (num_bodies, num_bodies) bool, set with T_global. None if no cut-off
         self.E_global = E_global
         self.E_global_mask = E_global_mask
         self.a_A_I_global = a_A_I_global
@@ -115,60 +117,59 @@ class GlobalData:
             
         self.G_global = G_global
        
+    # Distances and angles between bodies, and which of them interact at each frequency
+    def compute_interaction_mask(self,
+                                 cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
+                                 percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
+        """Returns L_mat and alpha_mat (N_bodies, N_bodies), the distance and angle from source body j to
+        receiver body i, and interaction_mask (N_bodies, N_bodies, N_omega), True if body j's waves reach
+        body i (False beyond the cut-off and for i=j)."""
+        k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
+        r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
+        X = np.asarray(self.X_locations) # Shape: (N_bodies,)
+        Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
+        N_bodies = self.num_bodies
+        N_omega = k_0_vec.shape[0]
+
+        # Pairwise spatial geometry
+        dX = X[:, None] - X[None, :]
+        dY = Y[:, None] - Y[None, :]
+        L_mat = np.hypot(dX, dY)
+        alpha_mat = np.arctan2(dY, dX)
+
+        # Off-diagonal mask (i != j)
+        interaction_mask = np.broadcast_to(~np.eye(N_bodies, dtype=bool)[:, :, None], (N_bodies, N_bodies, N_omega))
+
+        if percent_decay_before_cut_off is not None:
+            # cut-off per source body j and frequency k: shape (N_bodies, N_omega)
+            env_val = BesselFunctions.H2eEnvelope(r_0_vec[:, None] * k_0_vec[None, :])
+            cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay_before_cut_off * env_val / 100.0)**2)
+            interaction_mask = interaction_mask & (L_mat[:, :, None] < cutoff_mat[None, :, :])
+        elif cut_off_distance is not None:
+            interaction_mask = interaction_mask & (L_mat[:, :, None] < cut_off_distance)
+
+        return L_mat, alpha_mat, interaction_mask
+
     def assemble_global_T_matrix(self,
                                   cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
                                   percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
     
-            cutoff = cut_off_distance
-            percent_decay = percent_decay_before_cut_off
-    
             k_0_vec = np.asarray(self.wavenumbers) # Shape: (N_omega,)
             N_omega = k_0_vec.shape[0]
-            
-            r_0_vec = np.array([body.maximum_radial_distance for body in self.isolatedbody_list]) # Shape: (N_bodies,)
-    
-            X = np.asarray(self.X_locations) # Shape: (N_bodies,)
-            Y = np.asarray(self.Y_locations) # Shape: (N_bodies,)
-    
             M = self.truncation_order
             N_bodies = self.num_bodies
             K = 2 * M + 1
     
-            # 1. Pairwise spatial geometry (N_bodies, N_bodies)
-            dX = X[:, None] - X[None, :]  
-            dY = Y[:, None] - Y[None, :]  
-            
-            L_mat = np.hypot(dX, dY)        # L_ij matrix
-            alpha_mat = np.arctan2(dY, dX)   # alpha_ij matrix
+            # Geometry and interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
+            L_mat, alpha_mat, interaction_mask = self.compute_interaction_mask(cut_off_distance, percent_decay_before_cut_off)
     
-            # Off-diagonal mask (i != j)
-            off_diag_mask = ~np.eye(N_bodies, dtype=bool)
-    
-            # 2. Build 3D Cutoff Matrix (N_bodies, N_bodies, N_omega)
-            if percent_decay is not None:
-                # rk_prod shape: (N_bodies, N_omega) -> row j is source body j
-                rk_prod = r_0_vec[:, None] * k_0_vec[None, :]
-                env_val = BesselFunctions.H2eEnvelope(rk_prod)
-                
-                # cutoff per source body j and frequency k: shape (N_bodies, N_omega)
-                cutoff_mat = 2.0 / (np.pi * k_0_vec[None, :] * (percent_decay * env_val / 100.0)**2)
-                
-                # Broadcast across receiving bodies i (axis 0)
-                cutoff_dist_3d = np.broadcast_to(cutoff_mat[None, :, :], (N_bodies, N_bodies, N_omega))
-                
-            elif cutoff is not None:
-                # Properly create full 3D array for scalar or array cutoff
-                cutoff_dist_3d = np.full((N_bodies, N_bodies, N_omega), cutoff, dtype=np.float64)
+            # Bodies coupled at any frequency, in either direction (used to skip MBE groups beyond the cut-off)
+            if cut_off_distance is not None or percent_decay_before_cut_off is not None:
+                coupled_bodies = interaction_mask.any(axis=2)
+                self.coupled_bodies = coupled_bodies | coupled_bodies.T
             else:
-                cutoff_dist_3d = None
-    
-            # 3. Form interaction mask (True = Include Coupling, False = Distance >= Cutoff or Self-Interaction)
-            if cutoff_dist_3d is not None:
-                # L_mat shape: (N_bodies, N_bodies, 1) < cutoff_dist_3d shape: (N_bodies, N_bodies, N_omega)
-                interaction_mask = (L_mat[:, :, None] < cutoff_dist_3d) & off_diag_mask[:, :, None]
-            else:
-                interaction_mask = np.broadcast_to(off_diag_mask[:, :, None], (N_bodies, N_bodies, N_omega))
-    
+                self.coupled_bodies = None
+
             # Initialize full zero array
             T_global = np.zeros((N_bodies, N_bodies, K, K, N_omega), dtype=np.complex128)
     
@@ -269,38 +270,21 @@ class GlobalData:
                                  cut_off_distance=_default_interaction_solver_settings["cut_off_distance"],
                                  percent_decay_before_cut_off=_default_interaction_solver_settings["percent_decay_before_cut_off"]):
         N = self.num_bodies
-        M = self.truncation_order
-        K = 2*M+1
-        k_0_vec = self.wavenumbers 
-        X = self.X_locations
-        Y = self.Y_locations
-        N_omega = len(k_0_vec)
-        r_0_list = []
-        for isolatedbody in self.isolatedbody_list:
-            r_0_list.append(isolatedbody.maximum_radial_distance)
-
+        K = 2*self.truncation_order+1
+        N_omega = len(self.wavenumbers)
 
         if self.D_global is None:
             self.assemble_global_D_matrix()
-            D_global = self.D_global
 
-        # D_P_global = np.zeros((N*(N-1),N*(2*M+1),N_omega), dtype=np.complex128)
+        L_mat, alpha_mat, interaction_mask = self.compute_interaction_mask(cut_off_distance, percent_decay_before_cut_off)
+        d = PlaneWaveApproximation.get_d_global(self.wavenumbers, self.truncation_order, L_mat, alpha_mat,
+                                                interaction_mask, self.D_global[:, 0])
 
+        # Row vector d[k,i] goes in column block i and row i_ex_k (body i in the list that skips body k)
+        # of body k's block: D_P_global[k, i, i_ex_k, :, :]
         D_P_global = np.zeros((N, N, N-1, K, N_omega), dtype=np.complex128)
-
-        for k in range(N): # Note, cut-off distanace is implenented in the function below
-            R_k_times_D_k_P_mat = PlaneWaveApproximation.R_k_times_D_k_P(k,
-                                                                        k_0_vec,
-                                                                        M,
-                                                                        X,
-                                                                        Y,
-                                                                        D_global,
-                                                                        r_0_list, 
-                                                                        cut_off_distance=cut_off_distance,
-                                                                        percent_decay_before_cut_off=percent_decay_before_cut_off)
-            # Replaces the entire 'for ell in range(N):' loop
-            # (N-1, N*K, N_omega) -> (N-1, N, K, N_omega) -> (N, N-1, K, N_omega)
-            D_P_global[k] = R_k_times_D_k_P_mat.reshape(N - 1, N, K, N_omega).transpose(1, 0, 2, 3)
+        k_idx, i_idx = np.nonzero(~np.eye(N, dtype=bool))
+        D_P_global[k_idx, i_idx, i_idx - (i_idx > k_idx)] = d[k_idx, i_idx]
 
         self.D_P_global = D_P_global
         
@@ -453,7 +437,7 @@ class GlobalData:
             # E_global 1 x N x (2*M+1) x (N-1), independent of frequency
             self.assemble_global_E_matrix()
 
-            # D_P_global (N, N-1, K, N_omega)
+            # D_P_global (N, N, N-1, K, N_omega)
             self.assemble_global_D_P_matrix(cut_off_distance=cut_off_distance,percent_decay_before_cut_off=percent_decay_before_cut_off)
 
 
@@ -579,7 +563,11 @@ class GlobalData:
                                           interactionsolver):
         list_of_global_data = []
 
-        list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices(MBE_order, self.num_bodies)        
+        # Skip groups that the cut-off leaves uncoupled (their MBE correction is zero)
+        list_of_isolated_body_indices = ManyBodyExpansion().generate_list_of_indices_to_solve(MBE_order,
+                                                                                              interactionsolver.MBE_max_order,
+                                                                                              self.num_bodies,
+                                                                                              self.coupled_bodies)
 
         for isolated_body_indices in list_of_isolated_body_indices:
             global_data = self.assemble_global_data_for_MBE(MBE_order, isolated_body_indices,interactionsolver.waveform)
@@ -733,8 +721,8 @@ class GlobalData:
 
 
 
-            # D_P_global (N, N-1, K, N_omega)
-            D_P_global_group = np.zeros((N_group, N_group-1, block_width, N_omega), dtype=np.complex128)
+            # D_P_global (N, N, N-1, K, N_omega)
+            D_P_global_group = np.zeros((N_group, N_group, N_group-1, block_width, N_omega), dtype=np.complex128)
             for i, ind in enumerate(isolated_body_indices):
                 for j, jnd in enumerate(isolated_body_indices):
                     if ind!=jnd:
@@ -746,7 +734,7 @@ class GlobalData:
                             j_mod = j-1
                         else:
                             j_mod = j
-                        D_P_global_group[i,j_mod,:,:] = globaldata_full_array.D_P_global[ind,jnd_mod,:,:] 
+                        D_P_global_group[i,j,j_mod,:,:] = globaldata_full_array.D_P_global[ind,jnd,jnd_mod,:,:]
 
             self.D_P_global = D_P_global_group
 
