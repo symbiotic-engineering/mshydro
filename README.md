@@ -1,5 +1,10 @@
-# WecArrayModels
-The WecArrayModels project is a set of hydrodynamic models for wave energy converter (WEC) arrays based on the multiple scattering method. These methods enable faster computation of hydrodynamic forces than BEM methods for large arrays of WECs. Currently, Capytaine is used to find the isolated body properties of each WEC in the array, and then interaction theory is used to find the hydrodynamic coefficinets of the entire array. This work is not yet mature, so use with caution. 
+# mshydro
+Multiple scattering hydrodynamics (mshydro) allows for efficiently computing the hydrodynamic coefficients of arrays of floating bodies. The code is written in Python, although it may be rewritten in Julia at some point. Computations are separated into two steps:
+
+1) Solving a set of interaction problems - computing the isolated body properties (diffraction and radiation characteristics) of each floating body in isolation using Capytaine and the cylindrical surface method.
+
+2) Solving a set of isolated body problems - computing the hydrodynamic coefficients of the array given the isolated body properties, location, and orientation of each floating body using multiple scattering theory.
+
 
 Collin Treacy treacy@umich.edu
 
