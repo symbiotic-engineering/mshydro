@@ -18,6 +18,8 @@ Many of these can be thought of as being an approximation of noniterative multip
 
 Collin Treacy treacy@umich.edu
 
+Google Gemini 3.6 Flash and Claude Opus 5.5 was used to assist with developing mshydro.
+
 # License:
 This project is licensed under the MIT License. See the LICENSE file for details.
 
