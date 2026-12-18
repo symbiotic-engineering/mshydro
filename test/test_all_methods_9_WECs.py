@@ -12,8 +12,8 @@ Besides running, each method must be consistent with the others:
 
 The WEC is a heaving cylinder with a coarse mesh, so the single-body BEM solve is quick.
 
-The hydrodynamic coefficients of all methods are plotted with pubs/case_study_functions.py and saved in this
-folder (Added_Mass, Radiation_Damping, Real_ and Imag_Excitation_Force, all ending in _all_methods_9_WECs.png).
+The hydrodynamic coefficients of all methods are plotted with pubs/case_study_functions.py and saved in
+test/figs (Added_Mass, Radiation_Damping, Real_ and Imag_Excitation_Force, all ending in _all_methods_9_WECs.png).
 Errors_all_methods_9_WECs.png shows the mean NRMSE of the coefficients and the percent error in power of each
 method relative to NMS, with the same definitions as in pubs (sea state 0, passive controller).
 Computation_Times_all_methods_9_WECs.png compares the median computation time of each method, split into stages.
@@ -36,6 +36,8 @@ import pytest
 
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(TEST_DIR)
+FIG_DIR = os.path.join(TEST_DIR, "figs")  # every figure made by the tests is saved here
+os.makedirs(FIG_DIR, exist_ok=True)
 sys.path.insert(0, os.path.join(ROOT_DIR, "pubs"))
 sys.path.insert(0, ROOT_DIR)
 from src.mshydro import InteractionSolver  # noqa: E402
@@ -191,18 +193,18 @@ def test_plot_hydrodynamic_coefficients(solve, monkeypatch):
                                  "color": color_list[i % len(color_list)]})
     styles = {(functs.plot_info_per_method[m]["marker"], functs.plot_info_per_method[m]["color"]) for m in methods}
     assert len(styles) == len(methods)  # no two methods look the same
-    monkeypatch.setattr(functs, "save_folder", Path(TEST_DIR))
+    monkeypatch.setattr(functs, "save_folder", Path(FIG_DIR))
     names = [f"{quantity}_{FIGURE_LABEL}.png" for quantity in
              ("Added_Mass", "Radiation_Damping", "Real_Excitation_Force", "Imag_Excitation_Force")]
     for name in names:
-        (Path(TEST_DIR) / name).unlink(missing_ok=True)
+        (Path(FIG_DIR) / name).unlink(missing_ok=True)
     with plt.rc_context(PUBS_STYLE):
         functs.plot_hydrodynamic_coefficients(methods, [solve(method) for method in methods],
                                               save_figs=True, save_figs_label=FIGURE_LABEL,
                                               save_format="png", save_dpi=100)
     plt.close("all")
     for name in names:
-        assert (Path(TEST_DIR) / name).stat().st_size > 0
+        assert (Path(FIG_DIR) / name).stat().st_size > 0
 
 
 @plt.rc_context(PUBS_STYLE)
@@ -235,7 +237,7 @@ def test_plot_errors(solve):
     axes[0].set_yticks(rows, approximate, fontsize=12)
     axes[0].invert_yaxis()
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=3, frameon=False, fontsize=12)
-    path = Path(TEST_DIR) / f"Errors_{FIGURE_LABEL}.png"
+    path = Path(FIG_DIR) / f"Errors_{FIGURE_LABEL}.png"
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     assert path.stat().st_size > 0
@@ -274,7 +276,7 @@ def test_plot_computation_times(solve):
     ax.set_axisbelow(True)
     ax.spines[["top", "right"]].set_visible(False)
     fig.legend(loc="outside upper center", ncols=len(STAGES), frameon=False, fontsize=12)
-    path = Path(TEST_DIR) / f"Computation_Times_{FIGURE_LABEL}.png"
+    path = Path(FIG_DIR) / f"Computation_Times_{FIGURE_LABEL}.png"
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     assert path.stat().st_size > 0

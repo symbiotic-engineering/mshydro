@@ -14,7 +14,7 @@ There are many different multiple scattering variations that can be used:
 - Many body expansion approximation
 - Uncoupled approximation
 
-Many of these can be thought of as being an approximation of noniterative multiple scattering. Also, many of these variations can be used together. See the tutorial for more information.
+Many of these can be thought of as being an approximation of noniterative multiple scattering. Also, many of these variations can be used together. See the [tutorial](examples/mshydro_tutorial.ipynb) for more information.
 
 Collin Treacy treacy@umich.edu
 

@@ -24,6 +24,8 @@ import capytaine as cpt
 import pytest
 
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+FIG_DIR = os.path.join(TEST_DIR, "figs")  # every figure made by the tests is saved here
+os.makedirs(FIG_DIR, exist_ok=True)
 sys.path.insert(0, os.path.dirname(TEST_DIR))
 from src.mshydro.isolatedbody import IsolatedBody  # noqa: E402
 
@@ -101,7 +103,7 @@ def _plot_errors(panels, title, filename):
         fig.colorbar(im, ax=ax, label="|test - reference| / max|reference|")
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(os.path.join(TEST_DIR, filename), dpi=150)
+    fig.savefig(os.path.join(FIG_DIR, filename), dpi=150)
     plt.close(fig)
     return m_labels
 
@@ -314,7 +316,7 @@ def test_rm5_pair_nms_matches_bem(X_2, Y_2, rotation_2, beta):
                  f"beta = {np.degrees(beta):.1f} deg", fontsize=9)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(os.path.join(TEST_DIR, f"rm5_pair_nms_vs_bem_{X_2:.0f}_{Y_2:.0f}.png"), dpi=150)
+    fig.savefig(os.path.join(FIG_DIR, f"rm5_pair_nms_vs_bem_{X_2:.0f}_{Y_2:.0f}.png"), dpi=150)
     plt.close(fig)
 
     for name in names:
