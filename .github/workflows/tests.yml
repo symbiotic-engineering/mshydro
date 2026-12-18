@@ -1,0 +1,58 @@
+# Runs every test in test/ on each pull request and on each push to main (which includes merges into main).
+# The conda environment is built from environment.yml, so CI uses the same pinned versions as local work.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:  # also lets the tests be run by hand from the Actions tab
+
+# A newer push to the same branch or PR cancels the run still going for the older one
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -el {0}  # login shell, so the conda environment is active in every step
+    env:
+      MPLBACKEND: Agg  # no display on the runner
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pip gmsh wheel links to these X11/OpenGL libraries even when nothing is drawn
+      - name: Install system libraries for gmsh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+
+      - name: Create conda environment from environment.yml
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment.yml
+          cache-environment: true  # rebuilt only when environment.yml changes
+          cache-downloads: true
+
+      - name: Show versions
+        run: |
+          python --version
+          python -c "import capytaine, numpy, scipy; print('capytaine', capytaine.__version__, '| numpy', numpy.__version__, '| scipy', scipy.__version__)"
+          python -m pytest --version
+
+      - name: Run tests
+        run: python -m pytest test -ra --durations=10
+
+      # The figures the tests make, to look at when a test fails (kept for 14 days)
+      - name: Upload test figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-figures
+          path: test/figs/
+          retention-days: 14

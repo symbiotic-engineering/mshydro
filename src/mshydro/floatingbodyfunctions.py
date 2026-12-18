@@ -75,7 +75,7 @@ class FloatingBodyFunctions:
             return False
         else:
             for dof_name in obj1dofs:
-                if np.all(obj1.dofs[dof_name]!=obj1.dofs[dof_name]):
+                if not np.array_equal(obj1.dofs[dof_name], obj2.dofs[dof_name]):
                     return False
         return True
 

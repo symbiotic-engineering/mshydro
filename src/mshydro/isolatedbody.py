@@ -106,6 +106,13 @@ class IsolatedBody:
         # 2. Hash Vertices
         vertices_print = _hash_array(fb.mesh.vertices, precision=precision)
 
+        # 2b. Hash lid vertices (the lid changes the BEM solution; "nolid" if there is none)
+        lid_mesh = getattr(fb, "lid_mesh", None)
+        if lid_mesh is None or lid_mesh.nb_faces == 0:
+            lid_print = "nolid"
+        else:
+            lid_print = _hash_array(lid_mesh.vertices, precision=precision)
+
         # 3. Hash Omegas
         omegas_print = _hash_array(omegas, precision=precision)
 
@@ -114,7 +121,7 @@ class IsolatedBody:
 
         # 4. Construct unique signature string with explicit float formatting where applicable
         unique_string = (
-            f"{vertices_print}_{dof_print}_{omegas_print}_"
+            f"{vertices_print}_{lid_print}_{dof_print}_{omegas_print}_"
             f"{float(water_depth) if water_depth is not None else None}_"
             f"{float(rho) if rho is not None else None}_"
             f"{float(g) if g is not None else None}_"
