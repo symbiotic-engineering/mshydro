@@ -5,6 +5,16 @@ Multiple scattering hydrodynamics (mshydro) allows for efficiently computing the
 
 2) Solving a set of isolated body problems - computing the hydrodynamic coefficients of the array given the isolated body properties, location, and orientation of each floating body using multiple scattering theory.
 
+There are many different multiple scattering variations that can be used:
+- Noniterative multiple scattering 
+- Iterative multiple scattering
+- Point absorber approximation
+- Plane wave approximation
+- Interaction distance cut-off approximation
+- Many body expansion approximation
+- Uncoupled approximation
+
+Many of these can be thought of as being an approximation of noniterative multiple scattering. Also, many of these variations can be used together. See the tutorial for more information.
 
 Collin Treacy treacy@umich.edu
 
