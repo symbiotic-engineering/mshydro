@@ -5,7 +5,7 @@
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=36
 #SBATCH --mem=180GB
-#SBATCH --time=00-01:00
+#SBATCH --time=00-03:00
 #SBATCH --account=mhaji0
 #SBATCH --partition=standard
 

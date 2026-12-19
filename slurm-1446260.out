@@ -1,0 +1,40 @@
+[15:39:21] WARNING  Precomputing tabulation, it may take a few seconds.         
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:35
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 1 of 6: 130.0 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:26
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 2 of 6: 101.8 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:29
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 3 of 6: 106.1 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:32
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 4 of 6: 107.7 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:26
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 5 of 6: 101.9 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:32
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+RM3 repetition 6 of 6: 105.3 s
+Saved runtimes to data/isolated_body_runtimes_for_RM3_num_reps_5_num_warmup_1.h5
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:32
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 1 of 6: 94.8 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:17
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 2 of 6: 81.1 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:28
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 3 of 6: 92.9 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:22
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 4 of 6: 85.5 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:15
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 5 of 6: 78.4 s
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:20
+Saved cache to: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+RM5 repetition 6 of 6: 84.4 s
+Saved runtimes to data/isolated_body_runtimes_for_RM5_num_reps_5_num_warmup_1.h5
+Done

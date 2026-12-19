@@ -1,0 +1,155 @@
+RM3: saving to data/raw_data_for_NMS_vs_BEM_RM3_N_max_10_num_sep_dis_1_num_reps_5_num_warmup_1.h5
+Running 2 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:59
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:02:13
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:53
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:02:06
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:59
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:48
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Running 4 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:47
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:38
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:44
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:32
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:51
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:29
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Running 6 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:06
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:43
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:44
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:48
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:27
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:19:33
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Running 8 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:40:09
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:38:25
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:38:54
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:37:53
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:39:22
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:38:07
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Running 10 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:06:40
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:03:32
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:06:02
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:04:29
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:04:28
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 1:05:40
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_c6fe89acf639e97c0e6ba7f5594299ab.joblib
+Saved summary to data/summary_for_NMS_vs_BEM_RM3_N_max_10_num_sep_dis_1_num_reps_5_num_warmup_1_sea_state_0_passive.h5
+RM5: saving to data/raw_data_for_NMS_vs_BEM_RM5_N_max_10_num_sep_dis_1_num_reps_5_num_warmup_1.h5
+Running 2 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:59
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:57
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:54
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:02
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:01:03
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:54
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Running 4 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:34
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:17
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:40
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:27
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:43
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:03:43
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Running 6 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:27
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:31
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:20
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:26
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:31
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:07:48
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Running 8 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:48
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:28
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:48
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:29
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:30
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:14:54
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Running 10 WECs
+BEM
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:24:58
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:25:21
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:24:40
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:25:04
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:25:48
+Solving BEM problems ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:25:12
+NMS
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Loading saved cache: CACHED_IsolatedBody_Objects/isolatedbody_e30b3009e5a788258190860dc0dcbad3.joblib
+Saved summary to data/summary_for_NMS_vs_BEM_RM5_N_max_10_num_sep_dis_1_num_reps_5_num_warmup_1_sea_state_0_passive.h5
+Done
