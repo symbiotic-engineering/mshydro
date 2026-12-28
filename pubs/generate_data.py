@@ -65,7 +65,7 @@ num_reps = 5
 num_warmup_reps = 1
 
 # WEC architecture
-WEC_type = 'RM5'
+WEC_type = 'RM3'
 
 # Max error shown [%]
 max_error_shown = 25
