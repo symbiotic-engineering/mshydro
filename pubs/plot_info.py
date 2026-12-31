@@ -68,10 +68,10 @@ plot_info_per_method = {'BEM':{'marker':'o','color':colors['midnight_navy']},
                         'NMS+IDCA':{'marker':'v','color':colors['bright_green']},
                         'NMS+IDCA (LU)':{'marker':'v','color':colors['bright_green']},
                         'NMS+IDCA (GMRES)':{'marker':'h','color':colors['blue']},
-                        'NMS+MBEA':{'marker':'<','color':colors['lavender']},
+                        'NMS+MBEA':{'marker':'P','color':colors['lavender']},
                         'NMS+MBEA ($N_\mathrm{b}=2$)':{'marker':'<','color':colors['lavender']},
                         'NMS+MBEA ($N_\mathrm{b}=3$)':{'marker':'<','color':colors['green']},
-                        'NMS+MBEA+IDCA':{'marker':'>','color':colors['hot_pink']},
-                        'UA':{'marker':'*','color':colors['crimson_red']},
+                        'NMS+MBEA+IDCA':{'marker':'X','color':colors['hot_pink']},
+                        'UA':{'marker':'o','color':colors['crimson_red']},
                         'NMS+IDCA (precond GMRES)':{'marker':'o','color':colors2['dusty_rose']}
                         }
